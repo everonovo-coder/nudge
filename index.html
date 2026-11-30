@@ -288,6 +288,8 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 
 /* ── Toast and bursts ───────────────────────────────────────── */
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:15;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);padding:8px 8px 8px 18px;border-radius:16px;background:#f1f4f8;color:#111821;font-size:16px;box-shadow:0 12px 30px -10px #000}
+#ptr{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));z-index:25;transform:translate(-50%,-64px);padding:9px 16px;border-radius:999px;background:var(--raise2);border:1px solid var(--line2);font:500 15px var(--sans);color:var(--fg);box-shadow:0 8px 20px -10px #000;transition:transform .22s ease;pointer-events:none;white-space:nowrap}
+#ptr.on{transition:none}
 #toast.in{animation:toastIn .22s ease-out}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 #toast span{padding:6px 0}
@@ -376,15 +378,15 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=4.6"></script>
-<script src="core.js?v=4.6"></script>
-<script src="pages/home.js?v=4.6"></script>
-<script src="pages/stuck.js?v=4.6"></script>
-<script src="pages/rest.js?v=4.6"></script>
-<script src="pages/fuel.js?v=4.6"></script>
-<script src="pages/health.js?v=4.6"></script>
-<script src="pages/balance.js?v=4.6"></script>
-<script src="pages/more.js?v=4.6"></script>
+<script src="settings.js?v=4.7"></script>
+<script src="core.js?v=4.7"></script>
+<script src="pages/home.js?v=4.7"></script>
+<script src="pages/stuck.js?v=4.7"></script>
+<script src="pages/rest.js?v=4.7"></script>
+<script src="pages/fuel.js?v=4.7"></script>
+<script src="pages/health.js?v=4.7"></script>
+<script src="pages/balance.js?v=4.7"></script>
+<script src="pages/more.js?v=4.7"></script>
 <script>boot();</script>
 </body>
 </html>

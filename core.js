@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '4.6';
+const VERSION = '4.7';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -447,6 +447,36 @@ function render() {
 // but never while typing, scrolling, or with a sheet open.
 let lastDay = today(), lastScroll = 0;
 const isTyping = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+// Pull down from the top of a page to refresh (the browser's own pull-to-refresh is off,
+// because it made the page jump). Only a deliberate pull from the very top counts.
+function setupPullToRefresh() {
+  const sc = $('#scroll'), tip = h('div', { id: 'ptr', 'aria-hidden': 'true' }), TH = 120;
+  document.body.append(tip);
+  let y0 = null, dy = 0;
+  const reset = () => { tip.classList.remove('on'); tip.style.transform = ''; };
+  sc.addEventListener('touchstart', e => {
+    y0 = sc.scrollTop <= 0 && e.touches.length === 1 && !isTyping() && !SHEET.name && !S.rest.on ? e.touches[0].clientY : null;
+    dy = 0;
+  }, { passive: true });
+  sc.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || sc.scrollTop > 0) { reset(); return; }
+    tip.classList.add('on');
+    tip.textContent = dy > TH ? '\u21bb Release to refresh' : '\u2193 Pull to refresh';
+    tip.style.transform = 'translate(-50%,' + (Math.min(dy * 0.5, 80) - 64).toFixed(0) + 'px)';
+  }, { passive: true });
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null;
+    if (dy > TH && sc.scrollTop <= 0) {
+      tip.classList.remove('on'); tip.textContent = 'Refreshing\u2026'; tip.style.transform = 'translate(-50%,12px)';
+      buzz(10); setTimeout(() => location.reload(), 150);
+    } else reset();
+  };
+  sc.addEventListener('touchend', end); sc.addEventListener('touchcancel', () => { y0 = null; reset(); });
+}
+
 // A new version is waiting: reload into it when nothing is half-typed or open.
 const UPDATE = { ready: false };
 function applyUpdate() {
@@ -521,6 +551,7 @@ function boot() {
   if (UPGRADED) save();   // keep the converted data
   UI.page = (history.state && PAGES[history.state.page] && history.state.page) || 'home';
   render();
+  setupPullToRefresh();
   checkAddLink();
   window.addEventListener('hashchange', checkAddLink);
   setInterval(tick, 30000);
