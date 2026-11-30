@@ -12,14 +12,13 @@ const CONFIG = {
   // counts as the night before, so a late night doesn't wipe your day.
   dayStartsAt: 5,
 
-  // Shown under the must once it's done. Use '' to show nothing.
-  afterDone: 'Tick it off in Finch.',
+  // Level: XP you start with, and XP needed to reach levels 2 to 10 (then +1000 a level).
+  startXp: 15,
+  levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950],
+  xpPerMust: 10,
 
   // Little sounds when you finish things (the phone's silent mode still wins).
   sounds: true,
-
-  // ── Stuck ───────────────────────────────────────────────
-  stuckMinutes: 2,      // the "just start" timer
 
   // ── Fuel ────────────────────────────────────────────────
   // Drinks you can pick. mg = typical caffeine; you can change it when logging.
@@ -34,7 +33,9 @@ const CONFIG = {
     { name: 'Pre-workout (1 scoop, check label)', mg: 200 },
   ],
   caffeineHalfLifeHours: 5,   // average; real half-life varies a lot between people
-  caffeineDailyGuide: 400,    // mg a day, Health Canada's guidance for most adults
+  caffeineLimit: 400,         // mg a day, Health Canada's adult maximum (red tick on the gauge)
+  gaugeMax: 500,              // top of the caffeine gauge
+  feltBelow: 87,              // mg: about where a cup stops being felt
 
   // ── Health ──────────────────────────────────────────────
   sleepGoalHours: [7, 9],     // the shaded band on the sleep chart
@@ -53,7 +54,6 @@ const CONFIG = {
   gamePlatforms: ['PS3', 'Wii', 'Switch'],
 
   // ── Other ───────────────────────────────────────────────
-  historyDays: 21,      // how far back Past days looks
   backupEveryDays: 7,   // show a backup reminder after this many days
   minRestMinutes: 15,   // rest shorter than this isn't logged
 };

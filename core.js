@@ -40,6 +40,8 @@ function upgrade(s) {
   const base = fresh();
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
   for (const k of ['fuel', 'health', 'money', 'notes', 'rest']) s[k] = Object.assign({}, base[k], s[k]);
+  // Home has Today and Coming up; the old Later list becomes Coming up.
+  s.items.forEach(i => { if (i.list === 'later') { i.list = 'coming'; i.value = i.value || (i.week ? 'this week' : ''); } });
   return s;
 }
 
@@ -173,7 +175,7 @@ function sv(tag, attrs, ...kids) {
 /* =====================================================================
    SCREEN STATE (not saved) and folds (remembered on this device)
    ===================================================================== */
-const UI = { tab: 'today', sub: null, openItem: null, showLater: false, editMust: false, ciEdit: false, installEvt: null, animate: true, pick: {} };
+const UI = { page: 'home', openItem: null, showLater: false, editMust: false, ciEdit: false, installEvt: null, animate: true, pick: {} };
 let FOLD = {};
 try { FOLD = JSON.parse(localStorage.getItem('nudge-folds') || '{}'); } catch (e) {}
 const isOpen = (key, dflt) => (key in FOLD ? FOLD[key] : !!dflt);
@@ -187,10 +189,9 @@ const toTop = () => { const el = document.getElementById('scroll'); if (el) el.s
    ===================================================================== */
 function pageHead(title, sub, back) {
   return [
-    back && h('button', { class: 'back', type: 'button', onclick: goBack }, '← ' + back),
+    back !== false && h('button', { class: 'back', type: 'button', onclick: goBack }, '\u2190 ' + (back || CONFIG.name)),
     h('div', { class: 'phead' },
-      h('div', { class: 'pt' }, h('h1', { class: 'ttl', text: title }), sub && h('span', { class: 'dt', text: sub })),
-      h('button', { class: 'restbtn', type: 'button', onclick: restOn }, icon('moon'), 'Rest')),
+      h('div', { class: 'pt' }, h('h1', { class: 'ttl', text: title }), sub && h('span', { class: 'dt', text: sub }))),
   ];
 }
 const hud = (cls, ...kids) => h('section', { class: 'hud' + (cls ? ' ' + cls : '') }, kids);
@@ -310,35 +311,17 @@ function toast(msg, undo) {
 /* =====================================================================
    REST
    ===================================================================== */
-function restOn() { if (SHEET.name) hideSheet(true); S.rest = { on: true, since: Date.now() }; buzz(15); commit(); }
-function restOff(mistake) {
+function restOn() { S.rest = { on: true, since: Date.now() }; buzz(15); commit(); }
+// Ending a rest of 90 minutes or more logs it as a night in Health.
+function restOff() {
   const r = S.rest, end = Date.now();
   S.rest = { on: false, since: null };
-  if (!mistake && r.since) {
-    if (end - r.since >= CONFIG.minRestMinutes * 60e3) { S.rests.push({ start: r.since, end }); commit(); toast('Rest logged · ' + dur(end - r.since)); return; }
-    commit(); toast('Under ' + CONFIG.minRestMinutes + ' minutes, so it wasn’t logged.'); return;
+  let msg = '';
+  if (r.since) {
+    if (end - r.since >= CONFIG.minRestMinutes * 60e3) { S.rests.push({ start: r.since, end }); msg = 'Rest logged \u00b7 ' + dur(end - r.since); }
+    else msg = 'Under ' + CONFIG.minRestMinutes + ' minutes, so it wasn\u2019t logged.';
   }
-  commit();
-}
-function renderRest() {
-  const r = $('#rest');
-  r.textContent = '';
-  r.hidden = !S.rest.on;
-  document.body.classList.toggle('resting', !!S.rest.on);
-  if (!S.rest.on) return;
-  const since = S.rest.since;
-  const sameDay = new Date(since).toDateString() === new Date().toDateString();
-  const sinceText = (sameDay ? '' : new Date(since).toLocaleDateString('en-US', { weekday: 'short' }) + ' ') + time12(since);
-  const long = Date.now() - since > 16 * 3600e3;
-  r.append(...[
-    h('div', { class: 'orb', 'aria-hidden': 'true' }),
-    h('span', { class: 'k', text: 'Resting' }),
-    h('p', { class: 'since', text: 'since ' + sinceText }),
-    h('p', { class: 'for', text: dur(Date.now() - since) }),
-    long && h('p', { class: 'warn', text: 'Rest has been on since ' + dayLabel(dayKey(since)) + ', ' + time12(since) + '. If you forgot to turn it off, tap I’m up.' }),
-    h('button', { class: 'up', type: 'button', onclick: () => restOff(false) }, 'I’m up'),
-    h('button', { class: 'link', type: 'button', onclick: () => restOff(true) }, 'Tapped Rest by mistake'),
-  ].filter(Boolean));
+  buzz(15); commit(); if (msg) toast(msg);
 }
 
 /* =====================================================================
@@ -388,50 +371,35 @@ function swapKeep(box, nodes) {
 }
 
 /* =====================================================================
-   TABS, PAGES AND DRAWING
+   PAGES AND DRAWING
+   Home is the hub. Other pages open on top of it; Back (or \u2190) returns.
    ===================================================================== */
-const TABS = [['today', 'Today'], ['fuel', 'Fuel'], ['health', 'Health'], ['balance', 'Money'], ['more', 'More']];
-const THEME_BG = { today: '#0b1118', fuel: '#140c07', health: '#130a0d', balance: '#08120d', more: '#0b1118' };
-// Simple line icons (24 x 24)
+const THEME_BG = { home: '#070c12', fuel: '#170b04', health: '#140709', balance: '#06120c', stuck: '#06110f', rest: '#0e0e11', resting: '#0c0618' };
 const ICONS = {
-  today: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
-  fuel: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3',
-  health: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
-  balance: 'M4 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3M16 13h1',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  sun: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
 };
-const icon = name => sv('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3 : 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICONS[name] }));
-
-// The tab bar is built once. Redraws only move the highlight, so it never flickers.
-function nav() {
-  const n = $('#tabs');
-  if (!n.firstChild) {
-    n.append(h('div', { class: 'in' }, TABS.map(([id, label]) =>
-      h('button', { type: 'button', 'data-t': id, onclick: () => go(id) }, icon(id), h('span', { text: label })))));
-  }
-  n.querySelectorAll('button[data-t]').forEach(b => {
-    const on = b.dataset.t === UI.tab;
-    if (on !== b.hasAttribute('aria-current')) on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  });
+const icon = name => sv('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICONS[name] }));
+function go(page) {
+  if (page === 'home') { if (history.state && history.state.page) history.back(); return; }
+  history.pushState({ page }, '');
+  show(page);
 }
-function go(tab, sub) {
-  if (UI.sub && !sub && history.state && history.state.sub) { UI.pendingGo = tab; history.back(); return; }
-  UI.tab = tab; UI.sub = sub || null; UI.openItem = null; UI.editMust = false; UI.ciEdit = false; UI.animate = true;
-  if (sub) history.pushState({ sub }, '');
+function show(page) {
+  UI.page = PAGES[page] ? page : 'home';
+  UI.openItem = null; UI.editMust = false; UI.animate = true;
   render(); toTop();
 }
-function goBack() { if (history.state && history.state.sub) history.back(); else { UI.sub = null; UI.animate = true; render(); toTop(); } }
+function goBack() { if (history.state && history.state.page) history.back(); else show('home'); }
 window.addEventListener('popstate', () => {
   if (SHEET.name) { hideSheet(); return; }
-  if (UI.pendingGo) { const t = UI.pendingGo; UI.pendingGo = null; UI.sub = null; go(t); return; }
-  if (UI.sub) { UI.sub = null; UI.animate = true; render(); toTop(); }
+  show((history.state && history.state.page) || 'home');
 });
 
 function render() {
   const app = $('#app');
-  const page = PAGES[UI.sub || UI.tab];
-  const theme = page.theme || UI.tab;
+  const page = PAGES[UI.page] || PAGES.home;
+  const theme = typeof page.theme === 'function' ? page.theme() : page.theme || UI.page;
   render.count = (render.count || 0) + 1;
   if (document.documentElement.dataset.tab !== theme) {
     document.documentElement.dataset.tab = theme;
@@ -441,7 +409,6 @@ function render() {
     !CAN_SAVE && h('p', { class: 'warnbar', text: 'This browser is blocking storage, so nothing you enter here will be kept. Open Nudge from its web address or home-screen icon instead.' }),
     page.render(),
   ]);
-  nav(); renderRest();
   if (UI.animate) {
     UI.animate = false;
     if (!REDUCED) {
@@ -467,13 +434,12 @@ function tick() {
 
 function boot() {
   if (UPGRADED) save();   // keep the converted data
+  UI.page = (history.state && PAGES[history.state.page] && history.state.page) || 'home';
   render();
   setInterval(tick, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfChanged(); tick(); } });
   window.addEventListener('storage', e => { if (e.key === KEY && !SHEET.name) { S = load(); render(); } });
   $('#scroll').addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
-  document.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/^(checkbox|radio|file|time|date|range|color)$/.test(e.target.type)) document.body.classList.add('kb'); });
-  document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping()) document.body.classList.remove('kb'); }, 50));
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); UI.installEvt = e; render(); });
   window.addEventListener('appinstalled', () => { UI.installEvt = null; render(); });
   let rz, lastW = window.innerWidth;

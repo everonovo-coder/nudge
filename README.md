@@ -1,53 +1,50 @@
 # Nudge (local)
 
-Your ADHD dashboard: Today, Fuel, Health and Money, the same pages as the original Nudge, rebuilt to run on your phone and laid out for an ADHD brain: one thing at a time, big one-tap buttons, time you can see, and wins that show up as you go.
-No Claude, no account, no server. It works offline, and your entries never leave your phone.
+Nudge as it is in your project, rebuilt to run on your phone with no Claude, no account and no server. It works offline, and your entries never leave your phone.
 
-**Open it:** https://everonovo-coder.github.io/nudge/ (in Samsung Internet: menu ≡ → Add page to → Home screen)
+**Open it:** https://everonovo-coder.github.io/nudge/
+
+## Pages
+
+Home is the hub. Every other page opens from it and has "← Nudge" to go back (the phone's Back works too).
+
+| Page | Leads with | Logs |
+| --- | --- | --- |
+| **Home** | Today's must, led by its payoff, with Mark done | The must, Today, Coming up, Done |
+| **Status** | Level, XP and the bar (tap the level badge or the XP bar) | Nothing; XP is 10 for each day the must is marked done |
+| **Rest** | One big Rest button in a dial | Rest on and off; a rest of 90 minutes or more becomes a night in Health |
+| **Fuel** | Right now: the caffeine gauge beside what medication is active | Caffeine, medication, supplements, other |
+| **Health** | Last night's sleep | Sleep fixes, movement |
+| **Stuck** | The current CBT step | Only the current step |
+| **Balance** | The balance, then goals | Money in and out, savings, goals, streams, game shelf |
+
+Not in the local app, because they ran on Claude: Null, the weekly usage bar, and the "← Chat" link. Check-in and food logging are left out on purpose.
 
 ## What's where
 
 | File | What it is |
 | --- | --- |
-| `settings.js` | **The knobs.** Name, drinks and their caffeine, sleep goal, sales tax, game platforms, when a new day starts. Start here. |
-| `index.html` | The look: colours and layout, in `<style>`. Each tab's colours are near the top. |
-| `core.js` | Saving, tabs, Rest, the shared pieces and the animations. |
-| `pages/today.js` | Today: the must, Stuck (the 7 CBT steps, 2-minute start, too much at once), check-in, lists, past days. |
-| `pages/fuel.js` | Fuel: meds and caffeine, the timeline, the doctor summary, and the medication timing table with sources. |
-| `pages/health.js` | Health: sleep from the Rest button, meals, movement. |
-| `pages/balance.js` | Money: safe to spend, savings, goals, income streams, history, the game shelf. |
-| `pages/more.js` | More: backup, restore, home screen, storage. |
-| `manifest.webmanifest`, `sw.js`, `icons/`, `fonts/` | Let it install and open offline. The fonts are IBM Plex (OFL licence in `fonts/OFL.txt`). |
+| `settings.js` | **The knobs.** Level curve, drinks and their caffeine, gauge limits, sleep goal, sales tax, game platforms. Start here. |
+| `index.html` | The look: colours and layout, in `<style>`. |
+| `core.js` | Saving, moving between pages, Rest, shared pieces, animations. |
+| `pages/home.js` | Home and Status. |
+| `pages/rest.js`, `pages/stuck.js` | Rest and Stuck. |
+| `pages/fuel.js` | Fuel, with the medication timing table and its sources. |
+| `pages/health.js` | Health. |
+| `pages/balance.js` | Balance and the game shelf. |
+| `pages/more.js` | Backup: save, share, restore, storage. |
+| `manifest.webmanifest`, `sw.js`, `icons/`, `fonts/` | Let it install and open offline. Fonts are IBM Plex (OFL licence in `fonts/OFL.txt`). |
 
 ## Your data stays on the phone
 
-Everything you enter (musts, check-ins, meds, sleep, money, games, your Stuck pattern) is saved in the browser on your phone. None of it is in these files, so this public repository holds the app only. Editing the files can't touch your data.
+Everything you enter is saved in the browser on your phone. None of it is in these files, so this public repository holds the app only, and editing the files can't touch your data. Anything you type into `settings.js` *is* public.
 
-Anything you type into `settings.js` *is* public, so keep personal details out of it.
-
-Install from one browser and stick with it: Samsung Internet and Chrome keep separate data.
+Install from one browser and stick with it: Samsung Internet, Chrome and Firefox keep separate data.
 
 ## Backups
 
-- **More → Save a backup** saves a file to Downloads. **Share…** sends it to Google Drive, email and so on.
-- **More → Restore** loads a backup on any device. It's also how you move to a new phone.
-- Today shows a reminder when your last backup is more than a week old.
-- Clearing the browser's site data or uninstalling the browser erases what's on the phone, so back up now and then.
+Home → **Backup** (at the bottom). Save a backup to Downloads, share it to Google Drive or email, or restore one on any device. The Backup link shows how old your last backup is once it's more than a week.
 
 ## Change it
 
-- Edit a file on github.com with the pencil icon (works from the phone too), then **Commit changes**.
-- The phone picks up the change the next time you open Nudge online. If it doesn't, close Nudge fully and open it again.
-- If you add a new file, also add it to the list at the top of `sw.js` so it works offline.
-
-## How it behaves
-
-- **Day:** a new day starts at 5 am, so a late night still counts as the day before.
-- **Your one thing:** one thing a day, first on Today. If yesterday's wasn't done, Today offers to carry it over. **I'm stuck** walks through the 7 CBT steps; your first step and "when" show on the card.
-- **Day bar:** how much of your day is left before your usual bedtime, and a row of what you've done so far.
-- **Next up:** the first 3 tasks for today; the rest wait behind "Show more".
-- **Check-in:** one question at a time (mood, sleep, energy, meds), one tap each. "Took" also logs your usual medication in Fuel. The last 14 days show as a strip.
-- **Rest:** tap Rest when you lie down and "I'm up" when you get up. It feeds Health's sleep chart. If it's been on for more than 16 hours, it asks whether you forgot it.
-- **Fuel:** your usual drinks and meds are one-tap buttons; anything else goes through "+ Something else". Each dose shows how far through it you are. Estimates only, not your dose. The timeline uses typical published timing for each medication (sources under "Sources and details"). Questions about timing or doses go to your prescriber.
-- **Health:** "Since you last ate" turns amber after 4 hours during the day.
-- **Money:** "Safe to spend" is your balance minus savings. Set your balance once, then use Money in and Money out. Safe-to-spend money fills your goals in order, top goal first. Goals add 13% tax unless you switch it off. Tap a goal to reorder, edit or remove it.
+Edit a file on github.com with the pencil icon, then **Commit changes**. The phone picks up the change the next time you open Nudge online; if it doesn't, close Nudge fully and open it again. If you add a file, also add it to the list at the top of `sw.js`.

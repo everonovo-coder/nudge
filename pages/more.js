@@ -1,18 +1,19 @@
 'use strict';
 /* =====================================================================
-   MORE: backup, restore, home screen, storage
+   BACKUP: backup, restore, home screen, storage
    ===================================================================== */
-PAGES.more = {
+PAGES.backup = {
+  theme: 'home',
   render() {
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); } });
     const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] }));
     const standalone = matchMedia('(display-mode: standalone)').matches;
     const counts = [
       S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', S.rests.length + ' nights',
-      S.health.entries.length + ' meals and moves', S.money.entries.length + ' money entries', S.money.games.length + ' games',
+      S.health.entries.filter(e => e.kind === 'move').length + ' moves', S.money.entries.length + ' money entries', S.money.games.length + ' games',
     ];
     return [
-      pageHead('More', 'version ' + VERSION),
+      pageHead('Backup', 'version ' + VERSION),
       hud(null,
         h('span', { class: 'k', text: 'Backup' }),
         h('p', { text: 'Everything you enter stays in this browser on this phone. Save a backup now and then. You can restore it here or on another device.' }),
@@ -23,12 +24,11 @@ PAGES.more = {
           h('button', { class: 'btn', type: 'button', onclick: () => file.click() }, 'Restore'),
           file),
         h('p', { class: 'small', text: 'On this phone: ' + counts.join(' · ') + '.' })),
-      sec('m-past', 'Past days', () => h('button', { class: 'link acc', type: 'button', onclick: () => go('today', 'history') }, 'Open past days →'), { fold: false }),
       !standalone && sec('m-home', 'Home screen', () => UI.installEvt
         ? h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: install }, 'Add to home screen'))
         : h('p', { text: 'Samsung Internet: menu ≡ → Add page to → Home screen. Chrome: menu ⋮ → Add to home screen.' }), { fold: false }),
       sec('m-edit', 'Change the app', () => h('div', { class: 'blk' },
-        h('p', { text: 'The settings are in settings.js: name, drinks, sleep goal, tax, game platforms and more. Each page has its own file in pages/. Edit them on github.com with the pencil icon; your phone picks up the change the next time you open Nudge online.' }),
+        h('p', { text: 'The settings are in settings.js: name, level curve, drinks, sleep goal, tax, game platforms and more. Each page has its own file in pages/. Edit them on github.com with the pencil icon; your phone picks up the change the next time you open Nudge online.' }),
         h('p', { class: 'small', text: 'Your entries are never in those files, so editing them can’t touch your data.' }))),
       sec('m-storage', 'Storage', () => h('div', { class: 'blk' },
         h('p', { class: 'small', id: 'persist', text: 'Checking…' }),
