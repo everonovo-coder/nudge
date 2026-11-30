@@ -20,7 +20,7 @@ function levelOf(xp) {
   return { n, lo: L[n - 1], hi: L[n] };
 }
 const weekday = k => fromKey(k).toLocaleDateString('en-US', { weekday: 'short' });
-// "$734/yr" shows as a large $734 with a small /yr
+// "$50/mo" shows as a large $50 with a small /mo
 function payParts(t) {
   if (!t) return null;
   const m = String(t).match(/^(.*?\S)\s*(\/\s*[A-Za-z]+)$/);
@@ -81,7 +81,7 @@ function carryCandidate(k) {
 function mustForm(m, k) {
   const carry = !m && carryCandidate(k);
   const t = field({ 'data-keep': 'must-text', placeholder: 'The must for today', value: m ? m.text : '', maxlength: 140, enterkeyhint: 'next', 'aria-label': 'Must' });
-  const w = field({ 'data-keep': 'must-why', placeholder: 'Payoff (optional), e.g. $734/yr', value: m ? m.why || '' : '', maxlength: 40, enterkeyhint: 'done', 'aria-label': 'Payoff' });
+  const w = field({ 'data-keep': 'must-why', placeholder: 'Payoff (optional), e.g. $50/mo', value: m ? m.why || '' : '', maxlength: 40, enterkeyhint: 'done', 'aria-label': 'Payoff' });
   t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); w.focus(); } });
   function set(e) {
     e.preventDefault();
