@@ -3,7 +3,16 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '2.0';
+const VERSION = '4.1';
+// If settings.js is older than the pages (or a line was deleted), use these instead.
+const CONFIG_DEFAULTS = {
+  name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
+  drinks: [{ name: 'Coffee, brewed (1 cup)', mg: 96 }], caffeineHalfLifeHours: 5, caffeineLimit: 400, gaugeMax: 500, feltBelow: 87,
+  sleepGoalHours: [7, 9], quickMoves: [{ type: 'Walk', minutes: 10 }], moveTypes: ['Walk', 'Workout', 'Stretch', 'Bike', 'Sport', 'Other'],
+  currency: 'CAD', salesTax: 13, goalCategories: ['Needs', 'Tools', 'Fun'], gamePlatforms: ['PS3', 'Wii', 'Switch'],
+  backupEveryDays: 7, minRestMinutes: 15,
+};
+for (const k in CONFIG_DEFAULTS) if (CONFIG[k] === undefined || CONFIG[k] === null) CONFIG[k] = CONFIG_DEFAULTS[k];
 const KEY = 'nudge-local-v1';   // same key as version 1, so your data carries on
 let CAN_SAVE = true, UPGRADED = false;
 
@@ -396,6 +405,16 @@ window.addEventListener('popstate', () => {
   show((history.state && history.state.page) || 'home');
 });
 
+// Shown in place of a page that hit an error. Your data is untouched.
+function crashCard(err) {
+  return [
+    pageHead('Something broke', 'version ' + VERSION),
+    h('section', { class: 'card' },
+      h('p', { text: 'This page hit an error. Your data is safe. Close Nudge fully and open it again while online.' }),
+      h('p', { class: 'small', text: 'If it keeps happening, send a screenshot of this:' }),
+      h('p', { class: 'sumtext', text: (err && (err.stack || err.message)) || String(err) })),
+  ];
+}
 function render() {
   const app = $('#app');
   const page = PAGES[UI.page] || PAGES.home;
@@ -405,9 +424,12 @@ function render() {
     document.documentElement.dataset.tab = theme;
     const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = THEME_BG[theme] || '#0b1118';
   }
+  let content;
+  try { content = page.render(); }
+  catch (err) { content = crashCard(err); }
   swapKeep(app, [
     !CAN_SAVE && h('p', { class: 'warnbar', text: 'This browser is blocking storage, so nothing you enter here will be kept. Open Nudge from its web address or home-screen icon instead.' }),
-    page.render(),
+    content,
   ]);
   if (UI.animate) {
     UI.animate = false;
