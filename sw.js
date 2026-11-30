@@ -4,7 +4,7 @@
   time you open the app online. If there's no connection (or it's slow), it
   uses the copy saved on the phone.
 */
-const CACHE = 'nudge-v3';
+const CACHE = 'nudge-v4';
 const FILES = [
   './',
   './index.html',

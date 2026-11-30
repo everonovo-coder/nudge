@@ -3,14 +3,14 @@
    HEALTH: sleep (from Rest), meals, movement (from the old Health page)
    ===================================================================== */
 const HCOL = { meal: '#d28e05', move: '#00a888' };   // checked for colour-blind contrast
-const SIZES = ['Snack', 'Small', 'Full'];
 
 // The night that ends on each day: the longest rest that finished that day.
 function nights(n) {
   const t = today(), out = [];
   for (let i = n - 1; i >= 0; i--) {
     const k = addDays(t, -i);
-    const r = S.rests.filter(x => dayKey(x.end) === k).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+    // naps under 90 minutes don't count as a night
+    const r = S.rests.filter(x => dayKey(x.end) === k && x.end - x.start >= 90 * 60e3).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
     out.push({ k, start: r ? r.start : null, end: r ? r.end : null, ms: r ? r.end - r.start : 0, manual: r && r.manual });
   }
   return out;
@@ -69,7 +69,9 @@ function addNightForm() {
       d.setHours(uh, um, 0, 0); if (d.getTime() <= start) d.setDate(d.getDate() + 1);
       const end = d.getTime();
       if (end > Date.now() + 60e3 || end - start > 20 * 3600e3) { toast('Those times don’t fit last night.'); return; }
-      S.rests = S.rests.filter(r => !(r.manual && dayKey(r.end) === today()));
+      // replace last night if there is one, so fixing it never leaves two nights
+      const old = nights(1)[0];
+      if (old.ms) S.rests = S.rests.filter(r => !(r.start === old.start && r.end === old.end));
       S.rests.push({ start, end, manual: true }); commit(); closeSheet(); toast('Night added · ' + dur(end - start));
     } }, 'Save night'));
 }

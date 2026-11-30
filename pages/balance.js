@@ -158,7 +158,9 @@ function goalForm(g) {
   const level = selectField({ 'data-keep': key + 'lvl', 'aria-label': 'Priority' }, LEVELS.map(l => ({ v: l, l: l + ' priority' })), g ? lvl(g) : 'Medium');
   const cat = selectField({ 'data-keep': key + 'cat', 'aria-label': 'Category' }, [{ v: '', l: 'No category' }].concat(cats, [{ v: '__new', l: 'Custom…' }]), g ? g.cat || '' : '');
   const custom = field({ 'data-keep': key + 'custom', placeholder: 'Category name', maxlength: 24 });
+  // follow what the dropdown shows, including after a redraw restores it
   custom.hidden = true;
+  queueMicrotask(() => { custom.hidden = cat.value !== '__new'; });
   cat.addEventListener('change', () => { custom.hidden = cat.value !== '__new'; if (!custom.hidden) custom.focus(); });
   const due = field({ 'data-keep': key + 'due', type: 'date', value: g ? g.due || '' : '', 'aria-label': 'By when (optional)' });
   const saveIt = () => {
@@ -194,8 +196,10 @@ function logMoneyForm() {
     h('span', { class: 'lbl', text: 'Date' }), date,
     h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
       const v = amount(amt.value); if (!(v > 0)) { amt.focus(); return; }
-      const s = stream.value === '__new' ? newName.value.trim() : (B.dir === 'in' ? stream.value : '');
-      if (stream.value === '__new' && s && !M().streams.some(x => x.name === s)) M().streams.push({ id: uid(), name: s, expected: null, note: '' });
+      // only money in belongs to a stream
+      const isNew = B.dir === 'in' && stream.value === '__new';
+      const s = B.dir !== 'in' ? '' : isNew ? newName.value.trim() : stream.value;
+      if (isNew && s && !M().streams.some(x => x.name === s)) M().streams.push({ id: uid(), name: s, expected: null, note: '' });
       const e = { id: uid(), date: date.value || todayCal(), dir: B.dir, stream: s || '', amount: v, note: note.value.trim(), createdAt: Date.now() };
       M().entries.push(e);
       amt.value = note.value = newName.value = ''; B.stream = '';
@@ -319,7 +323,7 @@ function addGameForm(plats) {
   const val = field({ 'data-keep': 'gm-val', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Value $' });
   const plat = selectField({ 'data-keep': 'gm-plat', 'aria-label': 'Platform' }, plats.concat([{ v: '__new', l: 'Other…' }]), F.plat);
   const other = field({ 'data-keep': 'gm-other', placeholder: 'Platform name', maxlength: 20 });
-  other.hidden = true;
+  other.hidden = F.plat !== '__new';
   plat.addEventListener('change', () => { F.plat = plat.value; other.hidden = plat.value !== '__new'; });
   return h('div', { class: 'form' }, title, h('div', { class: 'frow' }, plat, val), other,
     seg([{ v: 'Sell', l: 'Sell' }, { v: 'Keep', l: 'Keep' }], F.plan, v => { F.plan = v; render(); }),

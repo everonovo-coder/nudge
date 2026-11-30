@@ -33,7 +33,7 @@ function dayCard(k) {
   if (c.mood && c.sleep && c.energy) wins.push('Check-in');
   const done = S.items.filter(i => i.doneAt && dayKey(i.doneAt) === k).length;
   if (done) wins.push(done + (done === 1 ? ' task' : ' tasks'));
-  if (S.fuel.entries.some(e => e.type === 'medication' && dayKey(e.at) === k)) wins.push('Meds');
+  if (c.meds === 'took' || S.fuel.entries.some(e => e.type === 'medication' && dayKey(e.at) === k)) wins.push('Meds');
   if (S.health.entries.some(e => e.kind === 'meal' && dayKey(e.at) === k)) wins.push('Ate');
   if (S.health.entries.some(e => e.kind === 'move' && dayKey(e.at) === k)) wins.push('Moved');
   return h('section', { class: 'card day' },

@@ -105,7 +105,10 @@ function medRow(e) {
 /* ── Log form and one-tap usuals ─────────────────────────── */
 function logEntry(e, quiet) {
   const entry = Object.assign({ id: uid() }, e);
-  S.fuel.entries.push(entry); commit();
+  S.fuel.entries.push(entry);
+  // Logging a medication also answers the check-in's meds question for that day.
+  if (entry.type === 'medication') { const k = dayKey(entry.at); S.checkins[k] = Object.assign({}, S.checkins[k], { meds: 'took' }); }
+  commit();
   buzz(15);
   if (!quiet) toast(shortName(entry.item) + ' · ' + time12(entry.at), () => { S.fuel.entries = S.fuel.entries.filter(x => x !== entry); commit(); });
 }
@@ -184,10 +187,6 @@ function submitFuel() {
   }
   if (val('f-usual') && !S.fuel.usuals.some(u => u.type === e.type && u.item === e.item)) {
     S.fuel.usuals.push({ id: uid(), type: e.type, item: e.item, mg: e.mg || null, dose: e.dose || null, amount: e.amount || '' });
-  }
-  if (e.type === 'medication') {
-    const k = dayKey(e.at), c = S.checkins[k];
-    S.checkins[k] = Object.assign({}, c, { meds: 'took' });
   }
   clear('f-mg', 'f-name', 'f-dose', 'f-amount', 'f-usual', 'f-time');
   F.drink = ''; F.med = ''; F.when = 'now';

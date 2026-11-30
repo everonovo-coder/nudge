@@ -53,10 +53,17 @@ function load() {
   return fresh();
 }
 let S = load();
+// Only swap in stored data when another tab or window changed it.
+function reloadIfChanged() {
+  if (SHEET.name) return;
+  let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) { return; }
+  if (raw && raw !== LAST_SAVED && raw !== JSON.stringify(S)) { S = load(); LAST_SAVED = raw; }
+}
 
+let LAST_SAVED = null;
 function save() {
   if (!CAN_SAVE) return;
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  try { LAST_SAVED = JSON.stringify(S); localStorage.setItem(KEY, LAST_SAVED); }
   catch (e) { CAN_SAVE = false; toast('Couldn’t save: this browser is blocking storage.'); }
 }
 function commit() { save(); render(); if (SHEET.name) renderSheet(); }
@@ -293,7 +300,7 @@ function toast(msg, undo) {
   const t = $('#toast'); t.textContent = '';
   t.append(h('span', { text: msg }));
   if (undo) t.append(h('button', { type: 'button', onclick: () => { t.hidden = true; undo(); } }, 'Undo'));
-  t.hidden = false; pop(t);
+  t.hidden = false; t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 6000 : 3000);
 }
@@ -394,13 +401,20 @@ const ICONS = {
 };
 const icon = name => sv('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3 : 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICONS[name] }));
 
+// The tab bar is built once. Redraws only move the highlight, so it never flickers.
 function nav() {
-  const n = $('#tabs'); n.textContent = '';
-  n.append(h('div', { class: 'in' }, TABS.map(([id, label]) =>
-    h('button', { type: 'button', 'data-t': id, 'aria-current': UI.tab === id ? 'page' : null, onclick: () => go(id) }, icon(id), h('span', { text: label })))));
+  const n = $('#tabs');
+  if (!n.firstChild) {
+    n.append(h('div', { class: 'in' }, TABS.map(([id, label]) =>
+      h('button', { type: 'button', 'data-t': id, onclick: () => go(id) }, icon(id), h('span', { text: label })))));
+  }
+  n.querySelectorAll('button[data-t]').forEach(b => {
+    const on = b.dataset.t === UI.tab;
+    if (on !== b.hasAttribute('aria-current')) on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  });
 }
 function go(tab, sub) {
-  if (UI.sub && history.state && history.state.sub) history.replaceState(null, '');
+  if (UI.sub && !sub && history.state && history.state.sub) { UI.pendingGo = tab; history.back(); return; }
   UI.tab = tab; UI.sub = sub || null; UI.openItem = null; UI.editMust = false; UI.ciEdit = false; UI.animate = true;
   if (sub) history.pushState({ sub }, '');
   render(); window.scrollTo(0, 0);
@@ -408,6 +422,7 @@ function go(tab, sub) {
 function goBack() { if (history.state && history.state.sub) history.back(); else { UI.sub = null; UI.animate = true; render(); window.scrollTo(0, 0); } }
 window.addEventListener('popstate', () => {
   if (SHEET.name) { hideSheet(); return; }
+  if (UI.pendingGo) { const t = UI.pendingGo; UI.pendingGo = null; UI.sub = null; go(t); return; }
   if (UI.sub) { UI.sub = null; UI.animate = true; render(); window.scrollTo(0, 0); }
 });
 
@@ -415,8 +430,11 @@ function render() {
   const app = $('#app');
   const page = PAGES[UI.sub || UI.tab];
   const theme = page.theme || UI.tab;
-  document.documentElement.dataset.tab = theme;
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = THEME_BG[theme] || '#070c12';
+  render.count = (render.count || 0) + 1;
+  if (document.documentElement.dataset.tab !== theme) {
+    document.documentElement.dataset.tab = theme;
+    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = THEME_BG[theme] || '#0b1118';
+  }
   swapKeep(app, [
     !CAN_SAVE && h('p', { class: 'warnbar', text: 'This browser is blocking storage, so nothing you enter here will be kept. Open Nudge from its web address or home-screen icon instead.' }),
     page.render(),
@@ -434,23 +452,33 @@ function render() {
   page.after && page.after();
 }
 
-// Redraw now and then so times and "2h ago" stay current, but never while typing.
-let lastDay = today();
+// Redraw now and then so times and "2h ago" stay current,
+// but never while typing, scrolling, or with a sheet open.
+let lastDay = today(), lastScroll = 0;
+const isTyping = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
 function tick() {
-  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (lastDay !== today()) { lastDay = today(); UI.editMust = false; UI.ciEdit = false; }
-  if (!typing && !SHEET.name) render();
+  if (isTyping() || SHEET.name) return;
+  if (Date.now() - lastScroll < 1500) { clearTimeout(tick.retry); tick.retry = setTimeout(tick, 1600); return; }
+  render();
 }
 
 function boot() {
   if (UPGRADED) save();   // keep the converted data
   render();
   setInterval(tick, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { S = load(); tick(); } });
-  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfChanged(); tick(); } });
+  window.addEventListener('storage', e => { if (e.key === KEY && !SHEET.name) { S = load(); render(); } });
+  window.addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
+  document.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/^(checkbox|radio|file|time|date|range|color)$/.test(e.target.type)) document.body.classList.add('kb'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping()) document.body.classList.remove('kb'); }, 50));
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); UI.installEvt = e; render(); });
   window.addEventListener('appinstalled', () => { UI.installEvt = null; render(); });
-  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) render(); }, 200); });
+  let rz, lastW = window.innerWidth;
+  window.addEventListener('resize', () => {
+    clearTimeout(rz);
+    rz = setTimeout(() => { if (window.innerWidth !== lastW && !isTyping()) { lastW = window.innerWidth; refresh(); } }, 200);
+  });
   $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
