@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '4.4';
+const VERSION = '4.5';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -447,6 +447,13 @@ function render() {
 // but never while typing, scrolling, or with a sheet open.
 let lastDay = today(), lastScroll = 0;
 const isTyping = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+// A new version is waiting: reload into it when nothing is half-typed or open.
+const UPDATE = { ready: false };
+function applyUpdate() {
+  if (!UPDATE.ready) return;
+  if (isTyping() || SHEET.name) { setTimeout(applyUpdate, 2000); return; }
+  location.reload();
+}
 function tick() {
   if (lastDay !== today()) { lastDay = today(); UI.editMust = false; UI.ciEdit = false; }
   if (isTyping() || SHEET.name) return;
@@ -528,7 +535,20 @@ function boot() {
     rz = setTimeout(() => { if (window.innerWidth !== lastW && !isTyping()) { lastW = window.innerWidth; refresh(); } }, 200);
   });
   $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    // Updates: check whenever you come back to Nudge (and every half hour),
+    // and switch to a new version by itself as soon as you're not typing.
+    const hadVersion = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60e3);
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadVersion || UPDATE.ready) return;
+      UPDATE.ready = true; applyUpdate();
+    });
+  }
   // Ask once for storage the phone won't clear; never again once it's granted.
   try { navigator.storage && navigator.storage.persisted && navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {}
 }
