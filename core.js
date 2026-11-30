@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '4.3';
+const VERSION = '4.4';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -454,10 +454,68 @@ function tick() {
   render();
 }
 
+/* =====================================================================
+   ADD LINK: a link ending in #add=... adds things to Nudge on this phone.
+   The part after # never leaves the phone (browsers don't send it), so a
+   link can carry your own items without them ever reaching GitHub.
+   ===================================================================== */
+function decodeAdd(text) {
+  const m = String(text || '').trim().match(/(?:#add=)?([A-Za-z0-9_-]+={0,2})$/);
+  if (!m) return null;
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64 + '==='.slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+    const pack = JSON.parse(new TextDecoder().decode(bytes));
+    return pack && pack.v === 1 && pack.id ? pack : null;
+  } catch (e) { return null; }
+}
+function applyAdd(pack) {
+  try { const raw = localStorage.getItem(KEY); if (raw && raw !== JSON.stringify(S)) S = load(); } catch (e) {}
+  S.imports = S.imports || [];
+  if (S.imports.includes(pack.id)) { toast('Already added.'); return; }
+  const has = (text, list) => S.items.some(i => i.text === text && (!list || i.list === list));
+  let n = 0;
+  if (pack.must && pack.must.text) {
+    const m = mustFor(pack.must.day);
+    if (!m) { S.musts.push({ day: pack.must.day, text: pack.must.text, why: pack.must.why || '', doneAt: null, setAt: Date.now() }); n++; }
+    else if (m.text !== pack.must.text && !has(pack.must.text)) { S.items.unshift({ id: uid(), text: pack.must.text, value: pack.must.why || '', list: 'today', doneAt: null, created: Date.now() }); n++; }
+  }
+  (pack.items || []).forEach((it, i) => {
+    if (!it.text || has(it.text)) return;
+    const done = it.done ? (it.done === true ? Date.now() - (i + 1) * 60e3 : fromKey(it.done).getTime()) : null;
+    S.items.push({ id: uid(), text: it.text, value: it.value || '', list: it.list === 'coming' ? 'coming' : 'today', doneAt: done, undated: it.done === true || undefined, created: Date.now() });
+    n++;
+  });
+  if (pack.xp && pack.xp.carry) { S.xpCarry = (S.xpCarry || 0) + pack.xp.carry; S.xpHistory = (S.xpHistory || []).concat(pack.xp.days || []); }
+  S.imports.push(pack.id);
+  commit(); toast('Added ' + n + (n === 1 ? ' thing' : ' things') + (pack.xp && pack.xp.carry ? ' and ' + pack.xp.carry + ' XP' : '') + '.');
+}
+function offerAdd(pack) {
+  if (!pack) { toast('That link didn\u2019t work. Copy the whole link and try again.'); return; }
+  const lines = [];
+  if (pack.must) lines.push(['Must', pack.must.text + (pack.must.why ? ' \u00b7 ' + pack.must.why : '')]);
+  (pack.items || []).forEach(it => lines.push([it.done ? 'Done' : it.list === 'coming' ? 'Coming up' : 'Today', it.text + (it.value ? ' \u00b7 ' + it.value : '')]));
+  if (pack.xp && pack.xp.carry) lines.push(['Level', '+' + pack.xp.carry + ' XP carried over']);
+  formSheet('add', pack.title || 'Add to Nudge', () => h('div', { class: 'form' },
+    h('p', { class: 'hint', text: 'This adds to what\u2019s already here. Nothing is replaced.' }),
+    h('div', { class: 'card list-card' }, h('div', { class: 'list' }, lines.map(([k, t]) => logRow(k, t, '')))),
+    h('button', { class: 'btn primary wide', type: 'button', onclick: () => { applyAdd(pack); closeSheet(); } }, 'Add'),
+    h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Cancel')));
+}
+function checkAddLink() {
+  if (!location.hash.startsWith('#add=')) return;
+  reloadIfChanged();   // start from what's saved on the phone right now
+  const pack = decodeAdd(location.hash);
+  history.replaceState(history.state, '', location.pathname + location.search);
+  offerAdd(pack);
+}
+
 function boot() {
   if (UPGRADED) save();   // keep the converted data
   UI.page = (history.state && PAGES[history.state.page] && history.state.page) || 'home';
   render();
+  checkAddLink();
+  window.addEventListener('hashchange', checkAddLink);
   setInterval(tick, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfChanged(); tick(); } });
   window.addEventListener('storage', e => { if (e.key === KEY && !SHEET.name) { S = load(); render(); } });

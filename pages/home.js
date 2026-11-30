@@ -7,7 +7,7 @@
 /* ── Level and XP: 10 XP each day the must is marked done ─── */
 function xpNow() {
   const done = S.musts.filter(m => m.doneAt).sort((a, b) => b.doneAt - a.doneAt);
-  return { xp: CONFIG.startXp + done.length * CONFIG.xpPerMust, done };
+  return { xp: CONFIG.startXp + (S.xpCarry || 0) + done.length * CONFIG.xpPerMust, done };
 }
 function levelOf(xp) {
   const L = [0].concat(CONFIG.levels);
@@ -157,17 +157,18 @@ function itemRow(it) {
         toast('Deleted.', () => { S.items.splice(i, 0, it); commit(); });
       } }, 'Delete')));
 }
-// Done: what you finished in the last 7 days, newest first.
+// Done: what you finished in the last 7 days, and always at least your 5 most recent.
 function doneSection() {
   const since = Date.now() - 7 * 864e5;
-  const items = S.items.filter(i => i.doneAt && i.doneAt > since).sort((a, b) => b.doneAt - a.doneAt);
+  const all = S.items.filter(i => i.doneAt).sort((a, b) => b.doneAt - a.doneAt);
+  const items = all.filter((i, n) => i.doneAt > since || n < 5);
   if (!items.length) return null;
   return h('section', { class: 'card listsec muted' },
     h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Done' })),
     h('div', { class: 'list' }, items.map(it => h('div', { class: 'item done' },
       h('button', { class: 'ck on', type: 'button', 'aria-label': 'Mark not done', onclick: () => { it.doneAt = null; commit(); } }, h('span')),
       h('span', { class: 'txt' }, it.text),
-      h('span', { class: 'val', text: shortDay(dayKey(it.doneAt)) })))));
+      h('span', { class: 'val', text: it.undated ? '' : shortDay(dayKey(it.doneAt)) })))));
 }
 
 function backupText() {
@@ -202,6 +203,9 @@ PAGES.status = {
         logRow('Pages', 'Pages', '6'))),
       sec('st-xp', 'Where the XP came from', () => h('div', { class: 'blk' },
         h('p', { class: 'note', text: CONFIG.xpPerMust + ' XP each day you tap Mark done on the must, once a day. You started with ' + CONFIG.startXp + ' XP. XP only goes up.' }),
+        S.xpCarry > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
+          logRow('Before', 'Carried over from your old Nudge', '+' + S.xpCarry),
+          (S.xpHistory || []).map(d => logRow(d.label, d.note, '+' + d.xp)))),
         x.done.length > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
           x.done.slice(0, 30).map(m => logRow(shortDay(m.day), m.text, '+' + CONFIG.xpPerMust))))), { right: x.xp + ' XP' }),
       sec('st-curve', 'The curve', () => h('div', { class: 'card list-card' }, h('div', { class: 'list' },

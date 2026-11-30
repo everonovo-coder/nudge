@@ -27,6 +27,12 @@ PAGES.backup = {
       !standalone && sec('m-home', 'Home screen', () => UI.installEvt
         ? h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: install }, 'Add to home screen'))
         : h('p', { text: 'Samsung Internet: menu ≡ → Add page to → Home screen. Chrome: menu ⋮ → Add to home screen.' }), { fold: false }),
+      sec('m-add', 'Add from a link', () => {
+        const f = field({ 'data-keep': 'add-code', placeholder: 'Paste a Nudge add link', 'aria-label': 'Nudge add link' });
+        return h('div', { class: 'form' },
+          h('p', { class: 'small', text: 'A link ending in #add= adds things here without replacing anything. Opening the link does the same.' }),
+          f, h('button', { class: 'btn', type: 'button', onclick: () => { const p = decodeAdd(f.value); f.value = ''; offerAdd(p); } }, 'Check it'));
+      }),
       sec('m-edit', 'Change the app', () => h('div', { class: 'blk' },
         h('p', { text: 'The settings are in settings.js: name, level curve, drinks, sleep goal, tax, game platforms and more. Each page has its own file in pages/. Edit them on github.com with the pencil icon; your phone picks up the change the next time you open Nudge online.' }),
         h('p', { class: 'small', text: 'Your entries are never in those files, so editing them can’t touch your data.' }))),
