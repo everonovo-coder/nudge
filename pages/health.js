@@ -5,18 +5,23 @@
 const HCOL = { move: '#00a888' };
 
 // The night that ends on each day: the longest rest that finished that day.
+// A night is a rest of 90 minutes or more. Each one is filed under the calendar day you woke up.
+const NIGHT_MIN = 90 * 60e3;
+const wakeDay = t => keyOf(new Date(t));
 function nights(n) {
-  const t = today(), out = [];
+  const t = keyOf(new Date()), out = [];
   for (let i = n - 1; i >= 0; i--) {
     const k = addDays(t, -i);
-    // naps under 90 minutes don't count as a night
-    const r = S.rests.filter(x => dayKey(x.end) === k && x.end - x.start >= 90 * 60e3).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+    const r = S.rests.filter(x => wakeDay(x.end) === k && x.end - x.start >= NIGHT_MIN).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
     out.push({ k, start: r ? r.start : null, end: r ? r.end : null, ms: r ? r.end - r.start : 0, manual: r && r.manual });
   }
   return out;
 }
-// Typical bedtime in minutes after midnight (after-midnight times count past 24h).
-// Usual bedtime over the last 7 nights: average, and how much it varies.
+// Last night: your most recent sleep that ended in the past 24 hours, whatever time you woke.
+function lastNight() {
+  const r = S.rests.filter(x => x.end - x.start >= NIGHT_MIN && Date.now() - x.end < 24 * 3600e3).sort((a, b) => b.end - a.end)[0];
+  return r ? { k: wakeDay(r.end), start: r.start, end: r.end, ms: r.end - r.start, manual: r.manual } : { k: null, start: null, end: null, ms: 0 };
+}
 function usualBed(ns) {
   const m = ns.slice(-7).filter(n => n.ms).map(n => { const d = new Date(n.start); let x = d.getHours() * 60 + d.getMinutes(); if (x < 12 * 60) x += 24 * 60; return x; });
   if (m.length < 3) return null;
@@ -43,7 +48,7 @@ PAGES.health = {
 };
 /* ── Sleep ────────────────────────────────────────────────── */
 function sleepHero(ns) {
-  const HS = UI.health, last = ns[ns.length - 1];
+  const HS = UI.health, last = lastNight();
   const week = ns.slice(-7).filter(n => n.ms);
   const bed = usualBed(ns);
   const [g0, g1] = CONFIG.sleepGoalHours, hrs = last.ms / 36e5;
@@ -111,7 +116,7 @@ function addNightForm() {
       const end = d.getTime();
       if (end > Date.now() + 60e3 || end - start > 20 * 3600e3) { toast('Those times don’t fit last night.'); return; }
       // replace last night if there is one, so fixing it never leaves two nights
-      const old = nights(1)[0];
+      const old = lastNight();
       if (old.ms) S.rests = S.rests.filter(r => !(r.start === old.start && r.end === old.end));
       S.rests.push({ start, end, manual: true }); commit(); closeSheet(); toast('Night added · ' + dur(end - start));
     } }, 'Save night'));
@@ -135,7 +140,7 @@ function sleepChart(ns) {
       const y = Y(hrs), hgt = Y(0) - y, r = Math.min(4, w / 2, hgt);
       g.push(sv('path', { d: `M${x} ${Y(0)}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${Y(0)}Z`, fill: 'var(--accent)', opacity: pick && pick !== n.k ? 0.45 : 1 }));
     } else g.push(sv('rect', { x, y: Y(0) - 2, width: w, height: 2, fill: 'var(--line2)' }));
-    g.push(sv('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', style: n.k === today() ? 'fill:var(--fg)' : null, text: weekdayLetter(n.k) }));
+    g.push(sv('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', style: n.k === keyOf(new Date()) ? 'fill:var(--fg)' : null, text: weekdayLetter(n.k) }));
     g.push(sv('rect', { x: L + i * bw, y: 0, width: bw, height: H, fill: 'transparent', style: 'cursor:pointer', onclick: () => { UI.pick.sleep = n.k; render(); } }));
   });
   const p = pick && ns.find(n => n.k === pick);

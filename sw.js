@@ -7,8 +7,8 @@
 
   When you change files, bump CACHE below and the ?v= numbers in index.html.
 */
-const CACHE = 'nudge-v4.2';
-const V = '?v=4.2';
+const CACHE = 'nudge-v4.3';
+const V = '?v=4.3';
 const FILES = [
   './',
   './index.html',
