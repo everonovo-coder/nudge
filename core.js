@@ -179,6 +179,8 @@ try { FOLD = JSON.parse(localStorage.getItem('nudge-folds') || '{}'); } catch (e
 const isOpen = (key, dflt) => (key in FOLD ? FOLD[key] : !!dflt);
 function setOpen(key, v) { FOLD[key] = v; try { localStorage.setItem('nudge-folds', JSON.stringify(FOLD)); } catch (e) {} }
 const PAGES = {};
+// The content area is the only thing that scrolls.
+const toTop = () => { const el = document.getElementById('scroll'); if (el) el.scrollTop = 0; };
 
 /* =====================================================================
    SHARED PIECES
@@ -417,13 +419,13 @@ function go(tab, sub) {
   if (UI.sub && !sub && history.state && history.state.sub) { UI.pendingGo = tab; history.back(); return; }
   UI.tab = tab; UI.sub = sub || null; UI.openItem = null; UI.editMust = false; UI.ciEdit = false; UI.animate = true;
   if (sub) history.pushState({ sub }, '');
-  render(); window.scrollTo(0, 0);
+  render(); toTop();
 }
-function goBack() { if (history.state && history.state.sub) history.back(); else { UI.sub = null; UI.animate = true; render(); window.scrollTo(0, 0); } }
+function goBack() { if (history.state && history.state.sub) history.back(); else { UI.sub = null; UI.animate = true; render(); toTop(); } }
 window.addEventListener('popstate', () => {
   if (SHEET.name) { hideSheet(); return; }
   if (UI.pendingGo) { const t = UI.pendingGo; UI.pendingGo = null; UI.sub = null; go(t); return; }
-  if (UI.sub) { UI.sub = null; UI.animate = true; render(); window.scrollTo(0, 0); }
+  if (UI.sub) { UI.sub = null; UI.animate = true; render(); toTop(); }
 });
 
 function render() {
@@ -469,7 +471,7 @@ function boot() {
   setInterval(tick, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfChanged(); tick(); } });
   window.addEventListener('storage', e => { if (e.key === KEY && !SHEET.name) { S = load(); render(); } });
-  window.addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
+  $('#scroll').addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
   document.addEventListener('focusin', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/^(checkbox|radio|file|time|date|range|color)$/.test(e.target.type)) document.body.classList.add('kb'); });
   document.addEventListener('focusout', () => setTimeout(() => { if (!isTyping()) document.body.classList.remove('kb'); }, 50));
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); UI.installEvt = e; render(); });
@@ -481,5 +483,6 @@ function boot() {
   });
   $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  // Ask once for storage the phone won't clear; never again once it's granted.
+  try { navigator.storage && navigator.storage.persisted && navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {}
 }

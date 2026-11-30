@@ -17,7 +17,7 @@
 <html lang="en" data-tab="today">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b1118">
 <meta name="color-scheme" content="dark">
 <title>Nudge</title>
@@ -50,14 +50,16 @@ html[data-tab=more]{--accent:#a3bfe0;--accent-ink:#0a1320;--accent-soft:rgba(163
 /* ── Base ───────────────────────────────────────────────────── */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;background:var(--bg);transition:background-color .25s}
-body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(110% 30% at 50% -6%,var(--accent-soft),transparent 70%) no-repeat,var(--bg);color:var(--fg2);font:17px/1.5 var(--sans);-webkit-tap-highlight-color:transparent;overflow-x:hidden;overflow-x:clip;font-variant-numeric:tabular-nums}
+html{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:var(--bg);transition:background-color .25s}
+body{margin:0;height:100%;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;display:flex;flex-direction:column;background:radial-gradient(110% 30% at 50% -6%,var(--accent-soft),transparent 70%) no-repeat,var(--bg);color:var(--fg2);font:17px/1.5 var(--sans);-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+/* Only this area scrolls. The page never does, so the browser's own bars stay put and pull-to-refresh can't fire. */
+#scroll{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 p{margin:0}
 h1,h2,h3{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#app{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(108px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+#app{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 32px;display:flex;flex-direction:column;gap:16px}
 #app.enter>*{animation:rise .34s cubic-bezier(.2,.7,.2,1) both}
 #app.enter>*:nth-child(2){animation-delay:.03s}#app.enter>*:nth-child(3){animation-delay:.06s}#app.enter>*:nth-child(4){animation-delay:.09s}#app.enter>*:nth-child(5){animation-delay:.12s}#app.enter>*:nth-child(n+6){animation-delay:.15s}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -282,8 +284,8 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .sortrow .seg button{min-height:42px;font-size:14px}
 
 /* ── Bottom tabs with icons ─────────────────────────────────── */
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));transform:translateZ(0);will-change:transform;contain:layout paint;transition:background-color .25s,transform .2s ease}
-body.kb #tabs{transform:translateY(110%)}
+#tabs{position:relative;flex:0 0 auto;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));transition:background-color .25s}
+body.kb #tabs{display:none}
 #tabs .in{display:flex;max-width:560px;margin:0 auto;gap:4px}
 #tabs button{flex:1;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:16px;background:none;font:500 12px var(--sans);color:var(--muted);transition:background-color .2s,color .2s}
 #tabs button svg{width:24px;height:24px}
@@ -318,7 +320,7 @@ body.resting #app,body.resting #tabs{visibility:hidden}
 </style>
 </head>
 <body>
-<main id="app"></main>
+<div id="scroll"><main id="app"></main></div>
 <nav id="tabs" aria-label="Sections"></nav>
 <div id="rest" role="dialog" aria-modal="true" aria-label="Resting" hidden></div>
 <div id="sheet" hidden></div>

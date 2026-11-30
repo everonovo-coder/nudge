@@ -353,7 +353,7 @@ function todayList(k) {
   const rows = shown.map(itemRow).concat(UI.showDone ? done.map(itemRow) : []);
   return h('div', { class: 'blk' },
     rows.length ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, rows)) : empty(done.length ? 'All clear for now.' : 'Nothing else needed today.'),
-    (open.length > 3 || done.length) && h('div', { class: 'row-btns', style: 'justify-content:space-between' },
+    (open.length > 3 || done.length > 0) && h('div', { class: 'row-btns', style: 'justify-content:space-between' },
       open.length > 3 ? h('button', { class: 'link acc', type: 'button', onclick: () => { UI.showAllToday = !UI.showAllToday; render(); } }, UI.showAllToday ? 'Show fewer' : 'Show ' + (open.length - 3) + ' more') : h('span'),
       done.length ? h('button', { class: 'link', type: 'button', onclick: () => { UI.showDone = !UI.showDone; render(); } }, (UI.showDone ? 'Hide ' : '') + '✓ ' + done.length + ' done today') : null),
     addRow('today', 'Add a task for today'));
@@ -396,7 +396,7 @@ function makeMust(it) {
     S.musts.push({ day: k, text: it.text, why: '', step: '', doneAt: null, setAt: Date.now() });
   }
   S.items = S.items.filter(x => x !== it);
-  UI.openItem = null; commit(); window.scrollTo(0, 0);
+  UI.openItem = null; commit(); toTop();
 }
 function addRow(list, ph) {
   const key = 'add-' + list;
@@ -445,7 +445,7 @@ PAGES.history = {
         h('span', { class: 'k', text: i === 0 ? 'Today' : dayLabel(k) }),
         d.must && h('p', { style: 'color:var(--fg)' },
           h('span', { style: 'display:inline-block;width:20px;font-family:var(--mono);color:' + (d.must.doneAt ? 'var(--accent)' : 'var(--muted)'), text: d.must.doneAt ? '✓' : d.must.movedTo ? '→' : '·' }), d.must.text),
-        meta.length && h('p', { class: 'small', style: 'font-family:var(--mono)', text: meta.join(' · ') }),
+        meta.length > 0 && h('p', { class: 'small', text: meta.join(' · ') }),
         d.ci && d.ci.note && h('p', { class: 'small', text: '“' + d.ci.note + '”' }),
         d.must && d.must.after && h('p', { class: 'small', text: 'Afterward: ' + d.must.after })));
     }
