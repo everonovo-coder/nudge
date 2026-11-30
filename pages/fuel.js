@@ -1,0 +1,410 @@
+'use strict';
+/* =====================================================================
+   FUEL: medication and caffeine (from the old Fuel page)
+   Estimates only, not your dose. Timing questions go to your prescriber.
+   ===================================================================== */
+
+// Typical timing in hours, from published sources (same table as the old Fuel page).
+// onset = first time with measured benefit; tmax = time to peak blood level (not onset).
+const MEDINFO = {
+  'Vyvanse (lisdexamfetamine)': { dur: [10, 12], onset: 1.5, tmax: 3.8, cite: 'onset 1.5 h (children, classroom study) and peak about 3.8 h in adults, Health Canada product monograph; duration 10 to 12 h, CADDRA chart' },
+  'Adderall XR (mixed amphetamine salts)': { dur: [10, 12], tmax: 7, cite: 'no onset time published, monograph says “rapid improvement”; peak about 7 h, Health Canada product monograph (2025); duration 10 to 12 h, CADDRA chart' },
+  'Concerta (methylphenidate)': { dur: [10, 12], onset: 1.5, tmax: 6.8, cite: 'onset 1.5 h (children) and peak about 6 to 8 h, FDA label; duration 10 to 12 h, CADDRA chart' },
+  'Biphentin (methylphenidate)': { dur: [10, 12], onset: 1, tmax: 1.7, cite: 'onset within 1 h (children) and first peak 1.7 h in adults, Health Canada product monograph; duration 10 to 12 h, CADDRA chart' },
+  'Foquest (methylphenidate)': { dur: [16, 16], onset: 1, cite: 'onset 1 h, duration 16+ h, INESSS review (2023)' },
+  'Dexedrine (dextroamphetamine)': { dur: [4, 4], tmax: 3, cite: 'no onset time published; peak about 3 h, FDA label; duration about 4 h, CADDRA guide (2016)' },
+  'Dexedrine Spansule (dextroamphetamine)': { dur: [6, 8], tmax: 8, cite: 'no onset time published; peak about 8 h, FDA label; duration 6 to 8 h, CADDRA guide (2016)' },
+  'Ritalin (methylphenidate)': { dur: [3, 4], tmax: 1.9, cite: 'no onset time published; peak about 1.9 h (children), FDA label; duration 3 to 4 h, CADDRA guide (2016)' },
+  'Ritalin SR (methylphenidate)': { dur: [8, 8], tmax: 4.7, cite: 'no onset time published; peak about 4.7 h (children) and duration about 8 h, FDA label' },
+  'Strattera (atomoxetine)': { none: 'builds up over 1 to 4 weeks rather than wearing on and off each day, BC PAD table (2024)' },
+  'Intuniv XR (guanfacine)': { none: 'builds up over 1 to 2 weeks rather than wearing on and off each day, BC PAD table (2024)' },
+};
+const CAF_FELT = { onset: 0.5, dur: [4, 6] };
+const COL = { med: '#338ced', felt: '#00a888', curve: '#e76624' };   // checked for colour-blind contrast
+const shortName = s => String(s || '').split(' (')[0];
+const TYPES = [{ v: 'caffeine', l: 'Caffeine' }, { v: 'medication', l: 'Meds' }, { v: 'supplement', l: 'Supplement' }, { v: 'other', l: 'Other' }];
+
+// Caffeine in the body: ~45 min to peak, half-life from settings.
+function cafAt(t) {
+  const ke = Math.LN2 / CONFIG.caffeineHalfLifeHours, ka = 4;
+  let mg = 0;
+  for (const e of S.fuel.entries) {
+    if (e.type !== 'caffeine' || !e.mg || e.at > t || e.at < t - 48 * 3600e3) continue;
+    const hr = (t - e.at) / 36e5;
+    mg += e.mg * ka / (ka - ke) * (Math.exp(-ke * hr) - Math.exp(-ka * hr));
+  }
+  return Math.max(0, mg);
+}
+function activeMeds(t) {
+  return S.fuel.entries.filter(e => {
+    if (e.type !== 'medication') return false;
+    const info = MEDINFO[e.item];
+    if (!info || !info.dur) return false;
+    const hr = (t - e.at) / 36e5;
+    return hr >= 0 && hr <= info.dur[1];
+  }).map(e => ({ e, info: MEDINFO[e.item], until: e.at + MEDINFO[e.item].dur[0] * 36e5, untilHi: e.at + MEDINFO[e.item].dur[1] * 36e5 }));
+}
+const entriesOn = k => S.fuel.entries.filter(e => dayKey(e.at) === k).sort((a, b) => a.at - b.at);
+function detailOf(e) {
+  if (e.type === 'caffeine') return e.mg ? Math.round(e.mg) + ' mg' : '';
+  if (e.type === 'medication') return e.dose ? e.dose + ' mg' : '';
+  return e.amount || '';
+}
+const dotOf = e => (e.type === 'caffeine' ? COL.curve : e.type === 'medication' ? COL.med : 'var(--muted)');
+
+PAGES.fuel = {
+  render() {
+    const k = today();
+    UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', when: 'now', editUsual: false, day: 0, range: 14 };
+    return [
+      pageHead('Fuel', longDate(k)),
+      fuelHero(k),
+      sec('fuel-log', 'Log', fuelForm, { fold: false }),
+      sec('fuel-today', 'Today', () => fuelTodayList(k), { fold: false, right: entriesOn(k).length ? pad(entriesOn(k).length) : '' }),
+      timelineBlock(),
+      sec('fuel-7', 'Last 7 days', fuelWeek),
+      sec('fuel-doc', 'For your doctor', doctorBlock),
+    ];
+  },
+};
+
+/* ── Hero: a day clock with caffeine now ─────────────────── */
+function fuelHero(k) {
+  const now = Date.now(), mg = cafAt(now);
+  const todays = entriesOn(k);
+  const total = sum(todays.filter(e => e.type === 'caffeine'), e => e.mg || 0);
+  const act = activeMeds(now);
+  let under = null;
+  if (mg > 50) { for (let t = now; t < now + 30 * 3600e3; t += 5 * 60e3) if (cafAt(t) < 50) { under = t; break; } }
+  return hud(null,
+    h('div', { class: 'dialrow' },
+      dayDial(k, mg),
+      h('div', { class: 'hgrid', style: 'grid-template-columns:1fr' },
+        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Caffeine today' }),
+          h('span', { class: 'v' }, countNum(total, 'mg'), ' mg', h('span', { class: 'small', text: '  of ' + CONFIG.caffeineDailyGuide + ' guide' }))),
+        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Active' }),
+          h('span', { class: 'v', style: 'font-size:15px', text: act.length ? act.map(a => shortName(a.e.item) + ' until ~' + time12(a.until)).join(', ') : 'No meds active' })),
+        under && h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Under 50 mg' }), h('span', { class: 'v', style: 'font-size:15px', text: 'by ~' + time12(under) })))));
+}
+// 24 ticks for the hours of today. Lit ticks have passed; blue arcs are typical med windows.
+function dayDial(k, mg) {
+  const C = 68, R = 58, start = dayStartTs(k), now = Date.now();
+  const ang = t => -Math.PI / 2 + ((t - start) / 864e5) * Math.PI * 2;
+  const pt = (a, r) => [C + Math.cos(a) * r, C + Math.sin(a) * r];
+  const ticks = [];
+  for (let i = 0; i < 24; i++) {
+    const a = ang(start + i * 36e5), [x1, y1] = pt(a, R - (i % 6 ? 4 : 8)), [x2, y2] = pt(a, R);
+    ticks.push(sv('line', { x1, y1, x2, y2, stroke: start + i * 36e5 <= now ? 'var(--accent)' : 'var(--line2)', 'stroke-width': i % 6 ? 1.5 : 2.5, 'stroke-linecap': 'round', opacity: start + i * 36e5 <= now ? 0.9 : 1 }));
+  }
+  const arcs = entriesOn(k).filter(e => e.type === 'medication' && MEDINFO[e.item] && MEDINFO[e.item].dur).map(e => {
+    const info = MEDINFO[e.item], a0 = ang(e.at + (info.onset || 0) * 36e5), a1 = ang(Math.min(e.at + info.dur[0] * 36e5, start + 864e5 - 1));
+    const [x0, y0] = pt(a0, R + 6), [x1, y1] = pt(a1, R + 6), big = a1 - a0 > Math.PI ? 1 : 0;
+    return sv('path', { d: `M${x0} ${y0}A${R + 6} ${R + 6} 0 ${big} 1 ${x1} ${y1}`, fill: 'none', stroke: COL.med, 'stroke-width': 3, 'stroke-linecap': 'round' });
+  });
+  const [nx, ny] = pt(ang(now), R + 6);
+  return sv('svg', { class: 'dial', viewBox: '-4 -4 144 144', role: 'img', 'aria-label': Math.round(mg) + ' mg caffeine in your body now' },
+    sv('circle', { cx: C, cy: C, r: R - 14, fill: 'none', stroke: 'var(--line)', 'stroke-width': 1 }),
+    ticks, arcs,
+    sv('circle', { cx: nx, cy: ny, r: 4.5, fill: 'var(--accent)', stroke: 'var(--raise)', 'stroke-width': 2 }),
+    sv('text', { x: C, y: C + 8, 'text-anchor': 'middle', class: 'n', 'data-count': String(Math.round(mg)), 'data-fmt': 'mg', text: String(Math.round(mg)) }),
+    sv('text', { x: C, y: C + 26, 'text-anchor': 'middle', class: 'u', text: 'MG NOW' }));
+}
+
+/* ── Log form and one-tap usuals ─────────────────────────── */
+function logEntry(e, quiet) {
+  const entry = Object.assign({ id: uid() }, e);
+  S.fuel.entries.push(entry); commit();
+  buzz(15);
+  if (!quiet) toast(shortName(entry.item) + ' · ' + time12(entry.at), () => { S.fuel.entries = S.fuel.entries.filter(x => x !== entry); commit(); });
+}
+function fuelForm() {
+  const F = UI.fuel;
+  const usuals = S.fuel.usuals;
+  const parts = [];
+  if (usuals.length) {
+    parts.push(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: F.editUsual ? 'Tap one to remove it' : 'My usual · tap to log now' }),
+      h('button', { class: 'link fixed', type: 'button', style: 'text-align:right', onclick: () => { F.editUsual = !F.editUsual; render(); } }, F.editUsual ? 'Done' : 'Edit')));
+    parts.push(h('div', { class: 'chips' }, usuals.map(u => chip(shortName(u.item), e => {
+      if (F.editUsual) { S.fuel.usuals = usuals.filter(x => x !== u); commit(); return; }
+      pop(e.currentTarget);
+      logEntry({ type: u.type, item: u.item, mg: u.mg || null, dose: u.dose || null, amount: u.amount || '', at: Date.now() });
+    }, { dot: dotOf(u), sub: detailOf(u), cls: F.editUsual ? 'edit' : 'acc', aria: (F.editUsual ? 'Remove ' : 'Log ') + u.item }))));
+  }
+  parts.push(seg(TYPES, F.type, v => { F.type = v; render(); }));
+
+  let what;
+  if (F.type === 'caffeine') {
+    const sel = selectField({ 'data-keep': 'f-drink', 'aria-label': 'Drink' },
+      [{ v: '', l: 'Choose a drink' }].concat(CONFIG.drinks.map(d => ({ v: d.name, l: d.name + ' · ' + d.mg + ' mg' })), [{ v: '__other', l: 'Other' }]), F.drink);
+    const mg = field({ 'data-keep': 'f-mg', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'mg', 'aria-label': 'Caffeine in mg' });
+    sel.addEventListener('change', () => {
+      F.drink = sel.value;
+      const d = CONFIG.drinks.find(x => x.name === sel.value);
+      if (d) mg.value = d.mg;
+      if (sel.value === '__other') render();
+    });
+    what = [sel, F.drink === '__other' && field({ 'data-keep': 'f-name', placeholder: 'What drink', maxlength: 60 }), h('div', { class: 'frow' }, mg, h('span', { class: 'lbl fixed', text: 'mg caffeine' }))];
+  } else if (F.type === 'medication') {
+    const sel = selectField({ 'data-keep': 'f-med', 'aria-label': 'Medication' },
+      [{ v: '', l: 'Choose one' }].concat(Object.keys(MEDINFO), [{ v: '__other', l: 'Other' }]), F.med);
+    sel.addEventListener('change', () => { F.med = sel.value; if (sel.value === '__other') render(); });
+    what = [sel, F.med === '__other' && field({ 'data-keep': 'f-name', placeholder: 'Medication name', maxlength: 60 }),
+      h('div', { class: 'frow' }, field({ 'data-keep': 'f-dose', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Dose (optional)', 'aria-label': 'Dose in mg' }), h('span', { class: 'lbl fixed', text: 'mg' }))];
+  } else {
+    what = [field({ 'data-keep': 'f-name', placeholder: F.type === 'supplement' ? 'e.g. magnesium, vitamin D' : 'e.g. water, nicotine', maxlength: 60, 'aria-label': 'Item' }),
+      field({ 'data-keep': 'f-amount', placeholder: 'Amount (optional)', maxlength: 40, 'aria-label': 'Amount' })];
+  }
+  parts.push(...what);
+  parts.push(h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }),
+    seg([{ v: 'now', l: 'Now' }, { v: 'earlier', l: 'Earlier' }], F.when, v => { F.when = v; render(); }),
+    F.when === 'earlier' && field({ 'data-keep': 'f-time', type: 'time', value: nowHHMM(), 'aria-label': 'Time taken' })));
+  parts.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-keep': 'f-usual' }), 'Save as a one-tap usual'));
+  parts.push(h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: submitFuel }, 'Log it')));
+  return h('div', { class: 'logbar' }, parts);
+}
+function submitFuel() {
+  const F = UI.fuel, val = k => { const el = document.querySelector('[data-keep="' + k + '"]'); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
+  const clear = (...ks) => ks.forEach(k => { const el = document.querySelector('[data-keep="' + k + '"]'); if (el) { if (el.type === 'checkbox') el.checked = false; else el.value = ''; } });
+  const at = F.when === 'earlier' && val('f-time') ? pickedTime(val('f-time')) : Date.now();
+  let e;
+  if (F.type === 'caffeine') {
+    const item = F.drink === '__other' ? val('f-name') : F.drink;
+    if (!item) { toast('Pick a drink first.'); return; }
+    const mg = parseFloat(val('f-mg'));
+    e = { type: 'caffeine', item, mg: isFinite(mg) && mg >= 0 ? mg : ((CONFIG.drinks.find(d => d.name === item) || {}).mg || null), at };
+  } else if (F.type === 'medication') {
+    const item = F.med === '__other' ? val('f-name') : F.med;
+    if (!item) { toast('Pick a medication first.'); return; }
+    const dose = parseFloat(val('f-dose'));
+    e = { type: 'medication', item, dose: isFinite(dose) && dose > 0 ? dose : null, at };
+  } else {
+    const item = val('f-name');
+    if (!item) { toast('Say what it was first.'); return; }
+    e = { type: F.type, item, amount: val('f-amount'), at };
+  }
+  if (val('f-usual') && !S.fuel.usuals.some(u => u.type === e.type && u.item === e.item)) {
+    S.fuel.usuals.push({ id: uid(), type: e.type, item: e.item, mg: e.mg || null, dose: e.dose || null, amount: e.amount || '' });
+  }
+  if (e.type === 'medication') {
+    const k = dayKey(e.at), c = S.checkins[k];
+    S.checkins[k] = Object.assign({}, c, { meds: 'took' });
+  }
+  clear('f-mg', 'f-name', 'f-dose', 'f-amount', 'f-usual', 'f-time');
+  F.drink = ''; F.med = ''; F.when = 'now';
+  logEntry(e);
+}
+
+function fuelTodayList(k) {
+  const list = entriesOn(k).slice().reverse();
+  return list.length
+    ? h('div', { class: 'card' }, h('div', { class: 'list' }, list.map(e => logRow(time12(e.at), shortName(e.item), detailOf(e), () => {
+        S.fuel.entries = S.fuel.entries.filter(x => x !== e); commit();
+        toast('Removed.', () => { S.fuel.entries.push(e); commit(); });
+      }, dotOf(e)))))
+    : empty('Nothing yet.');
+}
+
+/* ── Timeline ─────────────────────────────────────────────── */
+function timelineBlock() {
+  const F = UI.fuel, k = addDays(today(), F.day);
+  const nav = h('span', { class: 'row-btns', style: 'gap:6px' },
+    h('button', { class: 'mini', type: 'button', onclick: () => { F.day--; UI.pick.fuel = null; render(); } }, 'Prev'),
+    h('button', { class: 'mini', type: 'button', onclick: () => { F.day = 0; UI.pick.fuel = null; render(); } }, 'Today'),
+    h('button', { class: 'mini', type: 'button', disabled: F.day >= 0 ? true : null, style: F.day >= 0 ? 'opacity:.4' : '', onclick: () => { if (F.day < 0) { F.day++; UI.pick.fuel = null; render(); } } }, 'Next'));
+  return sec('fuel-tl', 'Timeline', () => h('div', { class: 'blk' },
+    F.day !== 0 && h('p', { class: 'k', text: dayLabel(k) }),
+    timeline(k),
+    h('p', { class: 'small', text: 'Estimates, not your dose. Tap the chart for a time.' }),
+    sourcesBlock()), { fold: false, right: nav });
+}
+function timeline(k) {
+  const W = Math.min(560, window.innerWidth) - 32;
+  const start = dayStartTs(k), end = start + 864e5, now = Date.now();
+  const X = t => ((clamp(t, start, end) - start) / (end - start)) * W;
+  const meds = entriesOn(k).filter(e => e.type === 'medication');
+  const drinks = S.fuel.entries.filter(e => e.type === 'caffeine' && e.at >= start - 6 * 3600e3 && e.at < end).sort((a, b) => a.at - b.at);
+  if (!meds.length && !drinks.length) return empty('Nothing logged on this day.');
+
+  // caffeine curve
+  const pts = [];
+  let peak = 0;
+  for (let t = start; t <= end; t += 10 * 60e3) { const v = cafAt(t); pts.push([t, v]); peak = Math.max(peak, v); }
+  const top = Math.max(150, Math.ceil(peak * 1.15 / 50) * 50), CH = 70, CY = 14;
+  const Y = v => CY + CH - (v / top) * CH;
+  const line = pts.map(([t, v], i) => (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+  const area = line + `L${W} ${CY + CH}L0 ${CY + CH}Z`;
+
+  // lanes: one per med dose, one for caffeine felt
+  const LANE = 34, L0 = CY + CH + 26;
+  const lanes = meds.map(e => ({ kind: 'med', e })).concat(drinks.length ? [{ kind: 'caf' }] : []);
+  const H = L0 + lanes.length * LANE + 22;
+  const g = [];
+  // grid + hour labels
+  for (let hr = 0; hr <= 24; hr++) {
+    const t = start + hr * 36e5, hh = new Date(t).getHours();
+    if (hh % 3) continue;
+    const x = X(t);
+    g.push(sv('line', { x1: x, x2: x, y1: CY, y2: H - 18, stroke: 'var(--line)', 'stroke-width': 1 }));
+    if (x > 8 && x < W - 8) g.push(sv('text', { x, y: H - 4, 'text-anchor': 'middle', text: (hh % 12 || 12) + (hh < 12 ? 'a' : 'p') }));
+  }
+  g.push(sv('line', { x1: 0, x2: W, y1: CY + CH, y2: CY + CH, stroke: 'var(--line2)', 'stroke-width': 1 }));
+  g.push(sv('text', { x: 0, y: CY - 3, text: top + ' mg' }));
+  g.push(sv('path', { d: area, fill: COL.curve, opacity: 0.16 }));
+  g.push(sv('path', { d: line, fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+
+  const defs = sv('defs', null,
+    sv('linearGradient', { id: 'fadeMed', x1: 0, x2: 1 }, sv('stop', { offset: 0, 'stop-color': COL.med, 'stop-opacity': 0.9 }), sv('stop', { offset: 1, 'stop-color': COL.med, 'stop-opacity': 0 })),
+    sv('linearGradient', { id: 'fadeCaf', x1: 0, x2: 1 }, sv('stop', { offset: 0, 'stop-color': COL.felt, 'stop-opacity': 0.9 }), sv('stop', { offset: 1, 'stop-color': COL.felt, 'stop-opacity': 0 })));
+
+  lanes.forEach((ln, i) => {
+    const y = L0 + i * LANE, by = y + 6, bh = 12;
+    if (ln.kind === 'med') {
+      const e = ln.e, info = MEDINFO[e.item] || {}, x0 = X(e.at);
+      g.push(sv('text', { x: clamp(x0, 0, W - 120), y: y, class: 'lbl-in', text: shortName(e.item) + ' ' + time12(e.at) }));
+      if (info.dur) {
+        const on = e.at + (info.onset != null ? info.onset : 1) * 36e5, lo = e.at + info.dur[0] * 36e5, hi = e.at + info.dur[1] * 36e5;
+        g.push(sv('rect', { x: x0, y: by, width: Math.max(1, X(on) - x0), height: bh, rx: 3, fill: 'none', stroke: COL.med, 'stroke-dasharray': info.onset != null ? null : '3 3', opacity: 0.7 }));
+        g.push(sv('rect', { x: X(on), y: by, width: Math.max(2, X(lo) - X(on)), height: bh, rx: 3, fill: COL.med }));
+        if (hi > lo) g.push(sv('rect', { x: X(lo), y: by, width: Math.max(2, X(hi) - X(lo)), height: bh, fill: 'url(#fadeMed)' }));
+        if (info.tmax) { const xp = X(e.at + info.tmax * 36e5); g.push(sv('line', { x1: xp, x2: xp, y1: by - 3, y2: by + bh + 3, stroke: 'var(--fg)', 'stroke-width': 2 })); }
+      } else {
+        g.push(sv('circle', { cx: x0, cy: by + bh / 2, r: 5, fill: COL.med }));
+        g.push(sv('text', { x: clamp(x0 + 10, 0, W - 150), y: by + bh - 1, text: info.none ? 'builds up over weeks' : 'no timing data' }));
+      }
+    } else {
+      g.push(sv('text', { x: 0, y: y, class: 'lbl-in', text: 'Caffeine felt' }));
+      drinks.forEach(e => {
+        const on = e.at + CAF_FELT.onset * 36e5, lo = e.at + CAF_FELT.dur[0] * 36e5, hi = e.at + CAF_FELT.dur[1] * 36e5;
+        g.push(sv('circle', { cx: X(e.at), cy: by + bh / 2, r: 3, fill: COL.felt }));
+        g.push(sv('rect', { x: X(on), y: by, width: Math.max(2, X(lo) - X(on)), height: bh, rx: 3, fill: COL.felt, opacity: 0.85 }));
+        g.push(sv('rect', { x: X(lo), y: by, width: Math.max(2, X(hi) - X(lo)), height: bh, fill: 'url(#fadeCaf)' }));
+      });
+    }
+  });
+
+  if (now > start && now < end) {
+    const x = X(now);
+    g.push(sv('line', { x1: x, x2: x, y1: CY - 4, y2: H - 18, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
+    g.push(sv('text', { x: clamp(x, 14, W - 14), y: CY - 3, 'text-anchor': 'middle', style: 'fill:var(--accent)', text: 'now' }));
+  }
+  const pickT = UI.pick.fuel;
+  if (pickT && pickT >= start && pickT <= end) {
+    const x = X(pickT);
+    g.push(sv('line', { x1: x, x2: x, y1: CY, y2: H - 18, stroke: 'var(--fg)', 'stroke-width': 1 }));
+    g.push(sv('circle', { cx: x, cy: Y(cafAt(pickT)), r: 4, fill: COL.curve, stroke: 'var(--bg)', 'stroke-width': 2 }));
+  }
+  const svg = sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Caffeine and medication timeline for ' + dayLabel(k) }, defs, g);
+  svg.addEventListener('click', ev => {
+    const r = svg.getBoundingClientRect();
+    UI.pick.fuel = start + ((ev.clientX - r.left) / r.width) * (end - start); render();
+  });
+  let readout = 'Tap the chart to see a time.';
+  if (pickT && pickT >= start && pickT <= end) {
+    const act = activeMeds(pickT).filter(a => pickT >= a.e.at + (a.info.onset != null ? a.info.onset : 1) * 36e5 && pickT <= a.until);
+    readout = time12(pickT) + ' · ~' + Math.round(cafAt(pickT)) + ' mg caffeine' + (act.length ? ' · ' + act.map(a => shortName(a.e.item)).join(', ') + ' typically active' : '');
+  }
+  return h('div', { class: 'blk', style: 'gap:6px' },
+    svg,
+    h('p', { class: 'readout', text: readout }),
+    h('div', { class: 'legend' },
+      h('span', null, h('i', { style: 'background:' + COL.med }), 'Meds, typical'),
+      h('span', null, h('i', { style: 'background:' + COL.felt }), 'Caffeine felt'),
+      h('span', null, h('i', { style: 'height:3px;background:' + COL.curve }), 'Caffeine in body'),
+      h('span', null, h('i', { style: 'width:2px;background:var(--fg)' }), 'Peak level')));
+}
+function sourcesBlock() {
+  return h('details', { class: 'sources' },
+    h('summary', null, 'Sources and details'),
+    h('p', null, 'The caffeine curve uses the mg you log, an average ' + CONFIG.caffeineHalfLifeHours + '-hour half-life and about 45 minutes to peak. Real half-life varies a lot between people. Caffeine is typically felt from about 30 minutes to 4 to 6 hours after a drink. Medication bands are typical figures from product information, not scaled to your dose; yours may differ. Peak blood level is not the same as when it kicks in. Where no start time is published, the first hour is a dashed placeholder. Questions about timing or doses go to your prescriber.'),
+    h('ul', null, Object.entries(MEDINFO).map(([n, i]) => h('li', null, h('b', { style: 'color:var(--fg2);font-weight:500', text: shortName(n) + ': ' }), i.cite || i.none))));
+}
+
+/* ── Last 7 days and the doctor summary ──────────────────── */
+function fuelWeek() {
+  const t = today(), rows = [];
+  for (let i = 0; i < 7; i++) {
+    const k = addDays(t, -i), es = entriesOn(k);
+    if (!es.length) continue;
+    const caf = es.filter(e => e.type === 'caffeine'), meds = es.filter(e => e.type === 'medication'), other = es.filter(e => e.type !== 'caffeine' && e.type !== 'medication');
+    const parts = [];
+    if (caf.length) parts.push('Caffeine ' + Math.round(sum(caf, e => e.mg || 0)) + ' mg (' + caf.length + ')');
+    meds.forEach(e => parts.push(shortName(e.item) + ' ' + time12(e.at)));
+    if (other.length) parts.push(other.map(e => shortName(e.item)).join(', '));
+    rows.push(h('div', { class: 'goal' }, h('span', { class: 'k', text: i === 0 ? 'Today' : dayLabel(k) }), h('p', { class: 'small', style: 'font-family:var(--mono)', text: parts.join(' · ') })));
+  }
+  return rows.length ? h('div', null, rows) : empty('Past days show here.');
+}
+function doctorBlock() {
+  const F = UI.fuel, text = doctorSummary(F.range);
+  const file = () => new File([text], 'nudge-summary-' + keyOf(new Date()) + '.txt', { type: 'text/plain' });
+  const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [file()] }));
+  return h('div', { class: 'blk' },
+    seg([{ v: 14, l: 'Last 14 days' }, { v: 30, l: '30 days' }], F.range, v => { F.range = v; render(); }),
+    h('div', { class: 'sumtext', text: text }),
+    h('div', { class: 'row-btns' },
+      h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch (e) { toast('Couldn’t copy. Use Save instead.'); }
+      } }, 'Copy'),
+      h('button', { class: 'btn', type: 'button', onclick: () => {
+        const url = URL.createObjectURL(file()), a = h('a', { href: url, download: file().name });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Saved to Downloads.');
+      } }, 'Save'),
+      canShare && h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ files: [file()], title: 'Nudge summary' }).catch(() => {}) }, 'Share…')),
+    h('p', { class: 'small', text: 'Medication questions go to them.' }));
+}
+function doctorSummary(days) {
+  const t = today(), first = addDays(t, -(days - 1)), keys = [];
+  for (let i = days - 1; i >= 0; i--) keys.push(addDays(t, -i));
+  const inRange = e => { const k = dayKey(e.at); return k >= first && k <= t; };
+  const L = [];
+  const yr = fromKey(t).getFullYear();
+  L.push('Nudge summary: ' + fromKey(first).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' to ' + fromKey(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + yr + ' (' + days + ' days)');
+  L.push('');
+  // medication
+  const meds = S.fuel.entries.filter(e => e.type === 'medication' && inRange(e));
+  L.push('Medication (as logged)');
+  if (!meds.length) L.push('- None logged.');
+  const byMed = {};
+  meds.forEach(e => (byMed[e.item] = byMed[e.item] || []).push(e));
+  Object.entries(byMed).forEach(([name, es]) => {
+    const dayCount = new Set(es.map(e => dayKey(e.at))).size;
+    const mins = es.map(e => (e.at - dayStartTs(dayKey(e.at))) / 60000 + CONFIG.dayStartsAt * 60);
+    const doses = [...new Set(es.map(e => e.dose).filter(Boolean))];
+    L.push('- ' + shortName(name) + ': on ' + dayCount + ' of ' + days + ' days. Usually around ' + clock12(median(mins)) + ' (' + clock12(Math.min(...mins)) + ' to ' + clock12(Math.max(...mins)) + ').' + (doses.length ? ' Dose ' + doses.join(', ') + ' mg.' : ''));
+  });
+  const cis = keys.map(k => S.checkins[k]).filter(Boolean);
+  const missed = cis.filter(c => c.meds === 'missed').length;
+  if (missed) L.push('- Marked missed in check-in: ' + missed + ' day' + (missed === 1 ? '' : 's') + '.');
+  L.push('');
+  // check-in
+  L.push('Check-in (1 = rough, 5 = great)');
+  if (!cis.length) L.push('- No check-ins.');
+  else {
+    const avg = f => { const v = cis.map(c => c[f]).filter(Boolean); return v.length ? (sum(v) / v.length).toFixed(1) : '–'; };
+    L.push('- ' + cis.length + ' check-ins. Average mood ' + avg('mood') + ', sleep ' + avg('sleep') + ', energy ' + avg('energy') + '.');
+  }
+  L.push('');
+  // caffeine
+  L.push('Caffeine');
+  const cafDays = keys.map(k => ({ k, mg: sum(S.fuel.entries.filter(e => e.type === 'caffeine' && dayKey(e.at) === k), e => e.mg || 0), last: S.fuel.entries.filter(e => e.type === 'caffeine' && dayKey(e.at) === k).reduce((a, e) => Math.max(a, e.at), 0) })).filter(d => d.mg > 0);
+  if (!cafDays.length) L.push('- None logged.');
+  else {
+    const hi = cafDays.reduce((a, d) => (d.mg > a.mg ? d : a));
+    L.push('- ' + cafDays.length + ' days with caffeine, average ' + Math.round(sum(cafDays, d => d.mg) / cafDays.length) + ' mg on those days, highest ' + Math.round(hi.mg) + ' mg (' + dayLabel(hi.k) + ').');
+    L.push('- Last caffeine of the day usually around ' + clock12(median(cafDays.map(d => (d.last - dayStartTs(d.k)) / 60000 + CONFIG.dayStartsAt * 60))) + '.');
+  }
+  L.push('');
+  // sleep
+  L.push('Sleep (from the Rest button)');
+  const ns = nights(days).filter(n => n.ms);
+  if (!ns.length) L.push('- No nights logged.');
+  else {
+    const bed = usualBed(ns);
+    L.push('- ' + ns.length + ' nights logged, average ' + dur(sum(ns, n => n.ms) / ns.length) + (bed != null ? ', usual bedtime ' + clock12(bed) : '') + '.');
+  }
+  const notes = keys.filter(k => S.checkins[k] && S.checkins[k].note);
+  if (notes.length) { L.push(''); L.push('Notes from check-ins'); notes.forEach(k => L.push('- ' + dayLabel(k) + ': ' + S.checkins[k].note)); }
+  L.push('');
+  L.push('From a self-tracking app. Times are as logged; nothing here is a measured level.');
+  return L.join('\n');
+}

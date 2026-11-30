@@ -1,0 +1,84 @@
+'use strict';
+/* =====================================================================
+   MORE: backup, restore, home screen, storage
+   ===================================================================== */
+PAGES.more = {
+  render() {
+    const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); } });
+    const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] }));
+    const standalone = matchMedia('(display-mode: standalone)').matches;
+    const counts = [
+      S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', S.rests.length + ' nights',
+      S.health.entries.length + ' meals and moves', S.money.entries.length + ' money entries', S.money.games.length + ' games',
+    ];
+    return [
+      pageHead('More', 'version ' + VERSION),
+      hud(null,
+        h('span', { class: 'k', text: 'Backup' }),
+        h('p', { text: 'Everything you enter stays in this browser on this phone. Save a backup now and then. You can restore it here or on another device.' }),
+        h('p', { class: 'small', style: 'font-family:var(--mono)', text: 'Last backup: ' + (S.lastBackup ? dayLabel(dayKey(S.lastBackup)) + ', ' + time12(S.lastBackup) : 'never') }),
+        h('div', { class: 'row-btns' },
+          h('button', { class: 'btn primary', type: 'button', onclick: download }, 'Save a backup'),
+          canShare && h('button', { class: 'btn', type: 'button', onclick: share }, 'Share…'),
+          h('button', { class: 'btn', type: 'button', onclick: () => file.click() }, 'Restore'),
+          file),
+        h('p', { class: 'small', text: 'On this phone: ' + counts.join(' · ') + '.' })),
+      sec('m-past', 'Past days', () => h('button', { class: 'link acc', type: 'button', onclick: () => go('today', 'history') }, 'Open past days →'), { fold: false }),
+      !standalone && sec('m-home', 'Home screen', () => UI.installEvt
+        ? h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: install }, 'Add to home screen'))
+        : h('p', { text: 'Samsung Internet: menu ≡ → Add page to → Home screen. Chrome: menu ⋮ → Add to home screen.' }), { fold: false }),
+      sec('m-edit', 'Change the app', () => h('div', { class: 'blk' },
+        h('p', { text: 'The settings are in settings.js: name, drinks, sleep goal, tax, game platforms and more. Each page has its own file in pages/. Edit them on github.com with the pencil icon; your phone picks up the change the next time you open Nudge online.' }),
+        h('p', { class: 'small', text: 'Your entries are never in those files, so editing them can’t touch your data.' }))),
+      sec('m-storage', 'Storage', () => h('div', { class: 'blk' },
+        h('p', { class: 'small', id: 'persist', text: 'Checking…' }),
+        h('div', { class: 'row-btns' }, h('button', { class: 'btn danger', type: 'button', onclick: eraseAll }, 'Erase all data')))),
+      h('p', { class: 'small', style: 'text-align:center;font-family:var(--mono)', text: CONFIG.name + ' ' + VERSION + ' · runs offline · no account' }),
+    ];
+  },
+  after() { showPersist(); },
+};
+
+function backupBlob() {
+  S.lastBackup = Date.now(); save();
+  return new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+}
+const backupName = () => 'nudge-backup-' + keyOf(new Date()) + '.json';
+function download() {
+  const url = URL.createObjectURL(backupBlob());
+  const a = h('a', { href: url, download: backupName() });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  render(); toast('Backup saved to Downloads.');
+}
+async function share() {
+  try { await navigator.share({ files: [new File([backupBlob()], backupName(), { type: 'application/json' })], title: 'Nudge backup' }); } catch (e) {}
+  render();
+}
+async function restore(f) {
+  try {
+    const s = JSON.parse(await f.text());
+    if (!s || !(s.v === 1 || s.v === 2) || !Array.isArray(s.musts)) throw new Error('not a backup');
+    const when = s.lastBackup ? ' from ' + dayLabel(dayKey(s.lastBackup)) : '';
+    if (!confirm('Replace everything on this device with the backup' + when + '?')) return;
+    S = upgrade(s); commit(); toast('Backup restored.');
+  } catch (e) { toast('That file isn’t a Nudge backup.'); }
+}
+function eraseAll() {
+  if (!confirm('Erase all Nudge data on this device? This can’t be undone unless you have a backup.')) return;
+  S = fresh(); commit(); toast('Erased.');
+}
+async function install() {
+  const e = UI.installEvt; if (!e) return;
+  e.prompt();
+  try { await e.userChoice; } catch (err) {}
+  UI.installEvt = null; render();
+}
+async function showPersist() {
+  let kept = false;
+  try { kept = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false; } catch (e) {}
+  const el = $('#persist'); if (!el) return;
+  el.textContent = kept
+    ? 'Your data is kept: the phone won’t clear it to free space.'
+    : 'The phone may clear this data if it runs very low on space, so keep a backup. Adding Nudge to the home screen helps.';
+}
