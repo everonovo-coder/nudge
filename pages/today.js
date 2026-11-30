@@ -1,25 +1,52 @@
 'use strict';
 /* =====================================================================
-   TODAY: the must, Stuck, check-in, Today and Later lists, past days
+   TODAY: the day at a glance, the one thing, Stuck, check-in, lists
    ===================================================================== */
 
 PAGES.today = {
   render() {
     const k = today();
     return [
-      pageHead(CONFIG.name, longDate(k)),
+      pageHead(greeting(), shortDate(k)),
       mustCard(k),
+      dayCard(k),
       checkinPanel(k),
-      sec('today-list', 'Today', () => todayList(k), { fold: false, right: countOpen('today') }),
+      sec('today-list', 'Next up', () => todayList(k), { fold: false, right: countOpen('today') }),
       sec('later-list', 'Later', laterList, { right: countOpen('later') }),
       h('button', { class: 'link acc', type: 'button', onclick: () => go('today', 'history') }, 'Past days →'),
       installNote(), backupNote(),
     ];
   },
 };
-const countOpen = list => { const n = S.items.filter(i => i.list === list && !i.doneAt).length; return n ? pad(n) : ''; };
+const countOpen = list => { const n = S.items.filter(i => i.list === list && !i.doneAt).length; return n ? n + ' open' : ''; };
 
-/* ── The must ─────────────────────────────────────────────── */
+/* ── The day at a glance: time left before bed, wins so far ── */
+function dayCard(k) {
+  const now = Date.now(), ns = nights(14), last = ns[ns.length - 1];
+  const bedMin = usualBed(ns) ?? 23 * 60;
+  const mid = fromKey(k); mid.setHours(0, 0, 0, 0);
+  const bed = mid.getTime() + bedMin * 60e3;
+  const start = last.end && dayKey(last.end) === k ? last.end : atOnDay(k, '07:00');
+  const pct = clamp((now - start) / Math.max(1, bed - start), 0, 1) * 100;
+  const m = mustFor(k), c = S.checkins[k] || {}, wins = [];
+  if (m && m.doneAt) wins.push('The one thing');
+  if (c.mood && c.sleep && c.energy) wins.push('Check-in');
+  const done = S.items.filter(i => i.doneAt && dayKey(i.doneAt) === k).length;
+  if (done) wins.push(done + (done === 1 ? ' task' : ' tasks'));
+  if (S.fuel.entries.some(e => e.type === 'medication' && dayKey(e.at) === k)) wins.push('Meds');
+  if (S.health.entries.some(e => e.kind === 'meal' && dayKey(e.at) === k)) wins.push('Ate');
+  if (S.health.entries.some(e => e.kind === 'move' && dayKey(e.at) === k)) wins.push('Moved');
+  return h('section', { class: 'card day' },
+    h('div', { class: 'dayline' },
+      h('b', { text: now < bed ? 'About ' + dur(bed - now) + ' until bed' : 'Past your usual bedtime' }),
+      h('span', { text: 'It’s ' + time12(now) })),
+    h('div', { class: 'daybar', role: 'img', 'aria-label': Math.round(pct) + '% of your day has gone' }, h('i', { style: 'width:' + pct.toFixed(1) + '%' })),
+    h('div', { class: 'dayline small' }, h('span', { text: 'Up ' + time12(start) }), h('span', { text: 'Bed ~' + clock12(bedMin) })),
+    wins.length ? h('div', { class: 'wins', 'aria-label': 'Done today' }, wins.map(w => h('span', { text: w })))
+      : h('p', { class: 'small', text: 'What you finish today shows up here.' }));
+}
+
+/* ── The one thing ────────────────────────────────────────── */
 function mustCard(k) {
   const m = mustFor(k);
   if (!m || UI.editMust) return mustForm(m, k);
@@ -27,20 +54,20 @@ function mustCard(k) {
   const glow = UI.glowMust; UI.glowMust = false;
   return hud('must' + (done ? ' done quiet' : '') + (glow ? ' glow' : ''),
     h('div', { class: 'mh' },
-      h('span', { class: 'k', text: done ? 'Must · done ' + time12(m.doneAt) : 'Must' }),
+      h('span', { class: 'k', text: done ? 'Done at ' + time12(m.doneAt) : 'Your one thing today' }),
       done
         ? h('button', { class: 'link', type: 'button', onclick: () => { m.doneAt = null; commit(); } }, 'Undo')
         : h('button', { class: 'link', type: 'button', onclick: () => { UI.editMust = true; render(); } }, 'Edit')),
     m.why && h('p', { class: 'why', text: m.why }),
     h('p', { class: 'task', text: m.text }),
     !done && (m.step || m.when) && h('div', { class: 'meta' },
-      m.step && h('p', null, h('span', { class: 'k', text: 'First step' }), m.step),
-      m.when && h('p', null, h('span', { class: 'k', text: 'When' }), m.when)),
+      m.step && h('span', null, h('b', { text: 'First step: ' }), m.step),
+      m.when && h('span', null, h('b', { text: 'When: ' }), m.when)),
     done
       ? (CONFIG.afterDone && h('p', { class: 'after', text: CONFIG.afterDone }))
-      : h('div', { class: 'row-btns', style: 'margin-top:6px' },
+      : h('div', { class: 'row-btns', style: 'margin-top:4px' },
           h('button', { class: 'btn primary', type: 'button', onclick: e => celebrate(e, () => { m.doneAt = Date.now(); UI.glowMust = true; commit(); }) }, 'Done'),
-          h('button', { class: 'btn', type: 'button', style: 'border-color:#2f4e50;background:#0b1919;color:#bfeee3', onclick: openStuck }, 'Stuck?')));
+          h('button', { class: 'btn', type: 'button', onclick: openStuck }, 'I’m stuck')));
 }
 
 // Only the most recent earlier must is offered, so old ones don't follow you around.
@@ -51,7 +78,7 @@ function carryCandidate(k) {
 
 function mustForm(m, k) {
   const carry = !m && carryCandidate(k);
-  const t = field({ 'data-keep': 'must-text', placeholder: 'The one thing today', value: m ? m.text : '', maxlength: 140, enterkeyhint: 'next', 'aria-label': 'Must' });
+  const t = field({ 'data-keep': 'must-text', placeholder: 'What would make today count?', value: m ? m.text : '', maxlength: 140, enterkeyhint: 'next', 'aria-label': 'Your one thing' });
   const w = field({ 'data-keep': 'must-why', placeholder: 'Why it matters (optional)', value: m ? m.why || '' : '', maxlength: 90, enterkeyhint: 'done', 'aria-label': 'Why it matters' });
   t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); w.focus(); } });
   function set(e) {
@@ -64,8 +91,7 @@ function mustForm(m, k) {
     UI.editMust = false; buzz(10); commit();
   }
   return hud('must',
-    h('div', { class: 'mh' }, h('span', { class: 'k', text: m ? 'Edit the must' : 'Must' })),
-    !m && h('p', { class: 'after', text: 'One thing that would make today count.' }),
+    h('div', { class: 'mh' }, h('span', { class: 'k', text: m ? 'Edit your one thing' : 'Your one thing today' })),
     carry && h('button', {
       class: 'carry', type: 'button',
       onclick: () => {
@@ -75,10 +101,10 @@ function mustForm(m, k) {
     }, h('span', { class: 'k', text: 'Carry over from ' + shortDay(carry.day).toLowerCase() }), carry.text),
     h('form', { class: 'form', onsubmit: set }, t, w,
       h('div', { class: 'row-btns' },
-        h('button', { class: 'btn primary', type: 'submit' }, m ? 'Save' : 'Set'),
+        h('button', { class: 'btn primary', type: 'submit' }, m ? 'Save' : 'Set it'),
         m && h('button', { class: 'btn ghost', type: 'button', onclick: () => { t.value = w.value = ''; UI.editMust = false; render(); } }, 'Cancel'),
         m && h('button', { class: 'btn ghost', type: 'button', onclick: () => {
-          if (!confirm('Clear today’s must?')) return;
+          if (!confirm('Clear today’s one thing?')) return;
           S.musts = S.musts.filter(x => x !== m); t.value = w.value = ''; UI.editMust = false; commit();
         } }, 'Clear'))));
 }
@@ -160,7 +186,7 @@ function stuckView() {
     const keep = () => keepAnswer(i, box.value.trim());
     main = [
       h('div', { class: 'steps' }, STEPS.map((_, n) => h('i', { class: n <= i ? 'on' : null }))),
-      h('div', { class: 'stepn' }, STEPS.map((_, n) => h('span', { text: pad(n + 1) }))),
+      h('span', { class: 'k', text: 'Step ' + (i + 1) + ' of ' + STEPS.length }),
       h('p', { class: 'q', text: STEPS[i][0] }),
       h('p', { class: 'hint', text: STEPS[i][1] }),
       box,
@@ -174,13 +200,12 @@ function stuckView() {
   }
 
   return h('div', { class: 'sheet t-stuck', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Stuck' },
-    h('div', { class: 'shh' }, h('span', { class: 'ttl', text: 'Stuck' }),
-      h('div', { class: 'row-btns' }, h('span', { class: 'k', text: 'CBT steps' }), h('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: closeSheet }, '×'))),
+    h('div', { class: 'shh' }, h('h2', { text: 'Stuck? Make it smaller.' }), h('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: closeSheet }, '×')),
     hud(null, main),
     sec('st-all', 'All steps', () => h('div', { class: 'list' }, STEPS.map((s, n) => h('button', {
       class: 'tl', type: 'button', style: 'background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;width:100%',
       onclick: () => { ST.mode = 'steps'; ST.step = n; renderSheet(); },
-    }, h('span', { class: 't', text: pad(n + 1) }), h('span', { class: 'w', text: a[n] ? s[0] + '  —  ' + a[n] : s[0] }))))),
+    }, h('span', { class: 't', style: 'min-width:24px', text: String(n + 1) }), h('span', { class: 'w', text: a[n] ? s[0] + '  —  ' + a[n] : s[0] }))))),
     sec('st-pattern', 'My pattern', () => {
       const t = h('textarea', { class: 'field', 'data-keep': 'pattern', rows: 4, maxlength: 1200, placeholder: 'What usually happens when you get stuck, in your words. Saved on this phone only.' });
       t.value = S.notes.pattern || '';
@@ -225,47 +250,69 @@ function tooMuch() {
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { ST.dump = null; renderSheet(); } }, 'Start over')));
 }
 
-/* ── Check-in (from the old Check-in page) ───────────────── */
+/* ── Check-in: one question at a time ─────────────────────── */
 const MEDS_WORD = { took: 'Took', missed: 'Missed', none: 'None' };
+const CIQ = [
+  { f: 'mood', q: 'How’s your mood?', lo: 'Rough', hi: 'Great' },
+  { f: 'sleep', q: 'How did you sleep?', lo: 'Badly', hi: 'Great' },
+  { f: 'energy', q: 'How’s your energy?', lo: 'Empty', hi: 'Full' },
+  { f: 'meds', q: 'Meds today?' },
+];
 function checkinPanel(k) {
   const c = S.checkins[k] || {};
-  const complete = c.mood && c.sleep && c.energy;
-  const editing = !complete || UI.ciEdit;
-  const pick = (f, v) => { S.checkins[k] = Object.assign({}, S.checkins[k], { [f]: v, at: Date.now() }); buzz(8); commit(); };
-  const cell = (label, v) => h('div', { class: 'ci-cell' + (v ? ' set' : '') }, h('span', { class: 'k', text: label }), h('span', { class: 'v', text: v || '–' }));
-  const row = (label, f, small) => h('div', { class: 'ci-q' },
-    h('span', { class: 'lbl' }, label, small && h('small', { text: small })),
-    seg([1, 2, 3, 4, 5], c[f], v => pick(f, v), 'nums'));
-  const tookMeds = () => {
+  const open = CIQ.findIndex(q => !c[q.f]);
+  const step = UI.ciEdit ? (UI.ciStep || 0) : open;
+  const logUsualMed = () => {
     const usual = S.fuel.usuals.find(u => u.type === 'medication');
-    const already = S.fuel.entries.some(e => e.type === 'medication' && dayKey(e.at) === k);
-    pick('meds', 'took');
-    if (usual && !already) {
-      const e = Object.assign({ id: uid(), at: Date.now() }, { type: 'medication', item: usual.item, dose: usual.dose });
-      S.fuel.entries.push(e); save();
-      toast(usual.item.split(' (')[0] + ' logged in Fuel', () => { S.fuel.entries = S.fuel.entries.filter(x => x !== e); commit(); });
-    }
+    if (!usual || S.fuel.entries.some(e => e.type === 'medication' && dayKey(e.at) === k)) return;
+    const e = { id: uid(), at: Date.now(), type: 'medication', item: usual.item, dose: usual.dose };
+    S.fuel.entries.push(e);
+    setTimeout(() => toast(usual.item.split(' (')[0] + ' logged in Fuel', () => { S.fuel.entries = S.fuel.entries.filter(x => x !== e); commit(); }), 0);
   };
-  let note = null;
-  if (UI.ciEdit) {
-    note = field({ 'data-keep': 'ci-note', placeholder: 'Note (optional)', value: c.note || '', maxlength: 200, enterkeyhint: 'done', 'aria-label': 'Check-in note' });
-    note.addEventListener('change', () => { S.checkins[k] = Object.assign({}, S.checkins[k], { note: note.value.trim() }); save(); });
+  const pick = (f, v) => {
+    S.checkins[k] = Object.assign({}, S.checkins[k], { [f]: v, at: Date.now() });
+    if (f === 'meds' && v === 'took') logUsualMed();
+    buzz(8);
+    if (UI.ciEdit) { UI.ciStep = step + 1; if (UI.ciStep >= CIQ.length) UI.ciEdit = false; }
+    commit();
+  };
+  let body;
+  if (step === -1) {
+    body = [
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Check-in done' }),
+        h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => { UI.ciEdit = true; UI.ciStep = 0; render(); } }, 'Change')),
+      h('div', { class: 'pills' },
+        h('span', null, 'Mood ', h('b', { text: String(c.mood) })), h('span', null, 'Sleep ', h('b', { text: String(c.sleep) })),
+        h('span', null, 'Energy ', h('b', { text: String(c.energy) })), h('span', null, 'Meds ', h('b', { text: (MEDS_WORD[c.meds] || '–').toLowerCase() }))),
+      c.note && h('p', { class: 'small', text: '“' + c.note + '”' }),
+      h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0', onclick: () => {
+        const t = prompt('A note for today', c.note || '');
+        if (t !== null) { S.checkins[k] = Object.assign({}, S.checkins[k], { note: t.trim().slice(0, 200) }); commit(); }
+      } }, c.note ? 'Edit note' : 'Add a note'),
+    ];
+  } else {
+    const q = CIQ[step];
+    body = [
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Check-in · ' + (step + 1) + ' of ' + CIQ.length }),
+        h('div', { class: 'qdots', 'aria-hidden': 'true' }, CIQ.map((_, n) => h('i', { class: n <= step ? 'on' : null })))),
+      h('p', { class: 'q', text: q.q }),
+      q.f === 'meds'
+        ? h('div', { class: 'scale5', style: 'grid-template-columns:repeat(3,1fr)' }, [['took', 'Took'], ['missed', 'Missed'], ['none', 'None today']].map(([v, l]) =>
+            h('button', { class: 'qbtn wd' + (c.meds === v ? ' on' : ''), type: 'button', onclick: e => { pop(e.currentTarget); pick('meds', v); } }, l)))
+        : [h('div', { class: 'scale5' }, [1, 2, 3, 4, 5].map(v => h('button', { class: 'qbtn' + (c[q.f] === v ? ' on' : ''), type: 'button', 'aria-label': q.f + ' ' + v, onclick: e => { pop(e.currentTarget); pick(q.f, v); } }, String(v)))),
+           h('div', { class: 'ends' }, h('span', { text: '1 · ' + q.lo }), h('span', { text: q.hi + ' · 5' }))],
+      (step > 0 || UI.ciEdit) && h('div', { class: 'row-btns', style: 'justify-content:space-between' },
+        step > 0 ? h('button', { class: 'link', type: 'button', onclick: () => { UI.ciEdit = true; UI.ciStep = step - 1; render(); } }, '← Back') : h('span'),
+        UI.ciEdit && h('button', { class: 'link', type: 'button', onclick: () => { UI.ciEdit = false; render(); } }, 'Close')),
+    ];
   }
   return h('div', { class: 't-checkin blk' },
-    hud(complete && !UI.ciEdit ? 'quiet' : null,
-      h('div', { class: 'mh', style: 'display:flex;justify-content:space-between;align-items:center' },
-        h('span', { class: 'k', text: 'Check-in' }),
-        complete && h('button', { class: 'link', type: 'button', onclick: () => { UI.ciEdit = !UI.ciEdit; render(); } }, UI.ciEdit ? 'Close' : 'Edit')),
-      h('div', { class: 'ci-cells' }, cell('Mood', c.mood), cell('Sleep', c.sleep), cell('Energy', c.energy), cell('Meds', MEDS_WORD[c.meds])),
-      editing && [
-        h('div', { style: 'height:4px' }),
-        row('Mood', 'mood'), row('Sleep', 'sleep', 'last night'), row('Energy', 'energy'),
-        h('div', { class: 'ends' }, h('span', { text: '1 rough' }), h('span', { text: '5 great' })),
-        h('div', { class: 'ci-q' }, h('span', { class: 'lbl', text: 'Meds' }),
-          seg([{ v: 'took', l: 'Took' }, { v: 'missed', l: 'Missed' }, { v: 'none', l: 'None now' }], c.meds, v => (v === 'took' ? tookMeds() : pick('meds', v)))),
-        note,
-      ]),
-    sec('ci-14', 'Last 14 days', ciStrip));
+    hud(step === -1 ? 'quiet' : null, body),
+    sec('ci-14', 'Last 14 days', ciStrip, { right: ciSummary() }));
+}
+function ciSummary() {
+  const v = []; for (let i = 0; i < 7; i++) { const c = S.checkins[addDays(today(), -i)]; if (c && c.mood) v.push(c.mood); }
+  return v.length ? 'mood avg ' + (sum(v) / v.length).toFixed(1) : '';
 }
 
 function ciStrip() {
@@ -298,18 +345,23 @@ function ciStrip() {
       h('span', null, h('i', { style: 'border:1px solid var(--accent)' }), '× missed')));
 }
 
-/* ── Today and Later lists ────────────────────────────────── */
+/* ── Next up and Later ────────────────────────────────────── */
 function todayList(k) {
   const open = S.items.filter(i => i.list === 'today' && !i.doneAt);
   const done = S.items.filter(i => i.doneAt && dayKey(i.doneAt) === k);
+  const shown = UI.showAllToday ? open : open.slice(0, 3);
+  const rows = shown.map(itemRow).concat(UI.showDone ? done.map(itemRow) : []);
   return h('div', { class: 'blk' },
-    (open.length || done.length) ? h('div', { class: 'list' }, open.map(itemRow), done.map(itemRow)) : empty('Nothing else needed today.'),
-    addRow('today', 'Add to today'));
+    rows.length ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, rows)) : empty(done.length ? 'All clear for now.' : 'Nothing else needed today.'),
+    (open.length > 3 || done.length) && h('div', { class: 'row-btns', style: 'justify-content:space-between' },
+      open.length > 3 ? h('button', { class: 'link acc', type: 'button', onclick: () => { UI.showAllToday = !UI.showAllToday; render(); } }, UI.showAllToday ? 'Show fewer' : 'Show ' + (open.length - 3) + ' more') : h('span'),
+      done.length ? h('button', { class: 'link', type: 'button', onclick: () => { UI.showDone = !UI.showDone; render(); } }, (UI.showDone ? 'Hide ' : '') + '✓ ' + done.length + ' done today') : null),
+    addRow('today', 'Add a task for today'));
 }
 function laterList() {
   const items = S.items.filter(i => i.list === 'later' && !i.doneAt).sort((a, b) => (b.week ? 1 : 0) - (a.week ? 1 : 0));
   return h('div', { class: 'blk' },
-    items.length ? h('div', { class: 'list' }, items.map(itemRow)) : empty('Park things here so they’re out of today.'),
+    items.length ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, items.map(itemRow))) : empty('Park things here so they’re out of today.'),
     addRow('later', 'Add to later'));
 }
 function itemRow(it) {

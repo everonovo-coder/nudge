@@ -56,58 +56,50 @@ PAGES.fuel = {
   render() {
     const k = today();
     UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', when: 'now', editUsual: false, day: 0, range: 14 };
+    const n = entriesOn(k).length;
+    const week = []; for (let i = 0; i < 7; i++) week.push(sum(entriesOn(addDays(k, -i)).filter(e => e.type === 'caffeine'), e => e.mg || 0));
+    const cafDays = week.filter(Boolean);
     return [
-      pageHead('Fuel', longDate(k)),
+      pageHead('Fuel', shortDate(k)),
       fuelHero(k),
-      sec('fuel-log', 'Log', fuelForm, { fold: false }),
-      sec('fuel-today', 'Today', () => fuelTodayList(k), { fold: false, right: entriesOn(k).length ? pad(entriesOn(k).length) : '' }),
+      sec('fuel-log', 'Quick log', quickLog, { fold: false }),
+      sec('fuel-today', 'Logged today', () => fuelTodayList(k), { open: true, right: n ? n + (n === 1 ? ' item' : ' items') : 'nothing yet' }),
       timelineBlock(),
-      sec('fuel-7', 'Last 7 days', fuelWeek),
-      sec('fuel-doc', 'For your doctor', doctorBlock),
+      sec('fuel-7', 'Last 7 days', fuelWeek, { right: cafDays.length ? 'avg ' + Math.round(sum(cafDays) / cafDays.length) + ' mg caffeine' : '' }),
+      sec('fuel-doc', 'For your doctor', doctorBlock, { right: 'copy or save' }),
     ];
   },
 };
-
-/* ── Hero: a day clock with caffeine now ─────────────────── */
+/* ── Hero: caffeine now and how far through each dose ───────────────────────── */
 function fuelHero(k) {
   const now = Date.now(), mg = cafAt(now);
   const todays = entriesOn(k);
   const total = sum(todays.filter(e => e.type === 'caffeine'), e => e.mg || 0);
-  const act = activeMeds(now);
   let under = null;
   if (mg > 50) { for (let t = now; t < now + 30 * 3600e3; t += 5 * 60e3) if (cafAt(t) < 50) { under = t; break; } }
+  const meds = todays.filter(e => e.type === 'medication');
   return hud(null,
-    h('div', { class: 'dialrow' },
-      dayDial(k, mg),
-      h('div', { class: 'hgrid', style: 'grid-template-columns:1fr' },
-        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Caffeine today' }),
-          h('span', { class: 'v' }, countNum(total, 'mg'), ' mg', h('span', { class: 'small', text: '  of ' + CONFIG.caffeineDailyGuide + ' guide' }))),
-        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Active' }),
-          h('span', { class: 'v', style: 'font-size:15px', text: act.length ? act.map(a => shortName(a.e.item) + ' until ~' + time12(a.until)).join(', ') : 'No meds active' })),
-        under && h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Under 50 mg' }), h('span', { class: 'v', style: 'font-size:15px', text: 'by ~' + time12(under) })))));
+    h('span', { class: 'k', text: 'Caffeine in you now' }),
+    h('p', { class: 'big' }, countNum(mg, 'mg'), h('small', { text: 'mg' })),
+    h('p', { class: 'small', text: under ? 'Below 50 mg by about ' + time12(under) : mg >= 1 ? 'Mostly worn off' : total ? 'Just starting to kick in' : 'None right now' }),
+    h('div', { class: 'pills' }, h('span', null, 'Today ', h('b', { text: Math.round(total) + ' mg' })), h('span', null, 'Guide ', h('b', { text: 'up to ' + CONFIG.caffeineDailyGuide + ' mg' }))),
+    meds.map(medRow));
 }
-// 24 ticks for the hours of today. Lit ticks have passed; blue arcs are typical med windows.
-function dayDial(k, mg) {
-  const C = 68, R = 58, start = dayStartTs(k), now = Date.now();
-  const ang = t => -Math.PI / 2 + ((t - start) / 864e5) * Math.PI * 2;
-  const pt = (a, r) => [C + Math.cos(a) * r, C + Math.sin(a) * r];
-  const ticks = [];
-  for (let i = 0; i < 24; i++) {
-    const a = ang(start + i * 36e5), [x1, y1] = pt(a, R - (i % 6 ? 4 : 8)), [x2, y2] = pt(a, R);
-    ticks.push(sv('line', { x1, y1, x2, y2, stroke: start + i * 36e5 <= now ? 'var(--accent)' : 'var(--line2)', 'stroke-width': i % 6 ? 1.5 : 2.5, 'stroke-linecap': 'round', opacity: start + i * 36e5 <= now ? 0.9 : 1 }));
+// How far through a dose you are, in plain words.
+function medRow(e) {
+  const info = MEDINFO[e.item], now = Date.now();
+  const name = shortName(e.item) + (e.dose ? ' ' + e.dose + ' mg' : '');
+  if (!info || !info.dur) {
+    return h('div', { class: 'medrow' }, h('div', { class: 'mt' }, h('span', { text: name }), h('span', { text: 'Taken ' + time12(e.at) })),
+      info && info.none && h('p', { class: 'small', text: 'Builds up over weeks rather than hour by hour.' }));
   }
-  const arcs = entriesOn(k).filter(e => e.type === 'medication' && MEDINFO[e.item] && MEDINFO[e.item].dur).map(e => {
-    const info = MEDINFO[e.item], a0 = ang(e.at + (info.onset || 0) * 36e5), a1 = ang(Math.min(e.at + info.dur[0] * 36e5, start + 864e5 - 1));
-    const [x0, y0] = pt(a0, R + 6), [x1, y1] = pt(a1, R + 6), big = a1 - a0 > Math.PI ? 1 : 0;
-    return sv('path', { d: `M${x0} ${y0}A${R + 6} ${R + 6} 0 ${big} 1 ${x1} ${y1}`, fill: 'none', stroke: COL.med, 'stroke-width': 3, 'stroke-linecap': 'round' });
-  });
-  const [nx, ny] = pt(ang(now), R + 6);
-  return sv('svg', { class: 'dial', viewBox: '-4 -4 144 144', role: 'img', 'aria-label': Math.round(mg) + ' mg caffeine in your body now' },
-    sv('circle', { cx: C, cy: C, r: R - 14, fill: 'none', stroke: 'var(--line)', 'stroke-width': 1 }),
-    ticks, arcs,
-    sv('circle', { cx: nx, cy: ny, r: 4.5, fill: 'var(--accent)', stroke: 'var(--raise)', 'stroke-width': 2 }),
-    sv('text', { x: C, y: C + 8, 'text-anchor': 'middle', class: 'n', 'data-count': String(Math.round(mg)), 'data-fmt': 'mg', text: String(Math.round(mg)) }),
-    sv('text', { x: C, y: C + 26, 'text-anchor': 'middle', class: 'u', text: 'MG NOW' }));
+  const on = e.at + (info.onset != null ? info.onset : 1) * 36e5, lo = e.at + info.dur[0] * 36e5, hi = e.at + info.dur[1] * 36e5;
+  const status = now < on ? 'Kicks in around ' + time12(on) : now < lo ? 'Working until about ' + time12(lo) : now < hi ? 'Wearing off by ' + time12(hi) : 'Worn off around ' + time12(hi);
+  const pct = clamp((now - e.at) / (hi - e.at), 0, 1) * 100;
+  return h('div', { class: 'medrow' },
+    h('div', { class: 'mt' }, h('span', { text: name }), h('span', { text: status })),
+    h('div', { class: 'bar' }, h('i', { style: 'width:' + pct.toFixed(1) + '%;background:' + COL.med })),
+    h('div', { class: 'dayline small' }, h('span', { text: 'Taken ' + time12(e.at) }), h('span', { text: 'Typical: ' + info.dur[0] + (info.dur[1] > info.dur[0] ? '–' + info.dur[1] : '') + ' h' })));
 }
 
 /* ── Log form and one-tap usuals ─────────────────────────── */
@@ -117,50 +109,58 @@ function logEntry(e, quiet) {
   buzz(15);
   if (!quiet) toast(shortName(entry.item) + ' · ' + time12(entry.at), () => { S.fuel.entries = S.fuel.entries.filter(x => x !== entry); commit(); });
 }
-function fuelForm() {
-  const F = UI.fuel;
-  const usuals = S.fuel.usuals;
-  const parts = [];
-  if (usuals.length) {
-    parts.push(h('div', { class: 'frow' }, h('span', { class: 'lbl', text: F.editUsual ? 'Tap one to remove it' : 'My usual · tap to log now' }),
-      h('button', { class: 'link fixed', type: 'button', style: 'text-align:right', onclick: () => { F.editUsual = !F.editUsual; render(); } }, F.editUsual ? 'Done' : 'Edit')));
-    parts.push(h('div', { class: 'chips' }, usuals.map(u => chip(shortName(u.item), e => {
-      if (F.editUsual) { S.fuel.usuals = usuals.filter(x => x !== u); commit(); return; }
+function quickLog() {
+  const F = UI.fuel, usuals = S.fuel.usuals;
+  const tiles = usuals.map(u => h('button', {
+    class: 'tile' + (F.editUsual ? ' add' : ''), type: 'button', 'aria-label': (F.editUsual ? 'Remove ' : 'Log ') + u.item,
+    onclick: e => {
+      if (F.editUsual) { S.fuel.usuals = S.fuel.usuals.filter(x => x !== u); commit(); return; }
       pop(e.currentTarget);
       logEntry({ type: u.type, item: u.item, mg: u.mg || null, dose: u.dose || null, amount: u.amount || '', at: Date.now() });
-    }, { dot: dotOf(u), sub: detailOf(u), cls: F.editUsual ? 'edit' : 'acc', aria: (F.editUsual ? 'Remove ' : 'Log ') + u.item }))));
+    },
+  }, h('span', { class: 'tn' }, h('i', { style: 'background:' + dotOf(u) }), shortName(u.item)), h('span', { class: 'ts', text: F.editUsual ? 'Tap to remove' : detailOf(u) || 'Tap to log' })));
+  if (!usuals.length) {
+    const d = CONFIG.drinks[0];
+    if (d) tiles.push(h('button', { class: 'tile', type: 'button', onclick: e => { pop(e.currentTarget); logEntry({ type: 'caffeine', item: d.name, mg: d.mg, at: Date.now() }); } },
+      h('span', { class: 'tn' }, h('i', { style: 'background:' + COL.curve }), shortName(d.name)), h('span', { class: 'ts', text: d.mg + ' mg' })));
   }
-  parts.push(seg(TYPES, F.type, v => { F.type = v; render(); }));
-
+  tiles.push(h('button', { class: 'tile add', type: 'button', onclick: () => formSheet('fuel', 'Log something', fuelForm) }, h('span', { class: 'tn', text: '+ Something else' })));
+  return h('div', { class: 'blk' }, h('div', { class: 'tiles' }, tiles),
+    usuals.length
+      ? h('button', { class: 'link', type: 'button', style: 'align-self:flex-end;min-height:32px;padding:0', onclick: () => { F.editUsual = !F.editUsual; render(); } }, F.editUsual ? 'Done editing' : 'Edit buttons')
+      : h('p', { class: 'small', text: 'When you log something, tick “Save as a button” to add it here.' }));
+}
+function fuelForm() {
+  const F = UI.fuel;
+  const parts = [seg(TYPES, F.type, v => { F.type = v; refresh(); })];
   let what;
   if (F.type === 'caffeine') {
     const sel = selectField({ 'data-keep': 'f-drink', 'aria-label': 'Drink' },
       [{ v: '', l: 'Choose a drink' }].concat(CONFIG.drinks.map(d => ({ v: d.name, l: d.name + ' · ' + d.mg + ' mg' })), [{ v: '__other', l: 'Other' }]), F.drink);
-    const mg = field({ 'data-keep': 'f-mg', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'mg', 'aria-label': 'Caffeine in mg' });
+    const mg = field({ 'data-keep': 'f-mg', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Caffeine (mg)', 'aria-label': 'Caffeine in mg' });
     sel.addEventListener('change', () => {
       F.drink = sel.value;
       const d = CONFIG.drinks.find(x => x.name === sel.value);
       if (d) mg.value = d.mg;
-      if (sel.value === '__other') render();
+      if (sel.value === '__other') refresh();
     });
-    what = [sel, F.drink === '__other' && field({ 'data-keep': 'f-name', placeholder: 'What drink', maxlength: 60 }), h('div', { class: 'frow' }, mg, h('span', { class: 'lbl fixed', text: 'mg caffeine' }))];
+    what = [sel, F.drink === '__other' && field({ 'data-keep': 'f-name', placeholder: 'What drink', maxlength: 60 }), mg];
   } else if (F.type === 'medication') {
     const sel = selectField({ 'data-keep': 'f-med', 'aria-label': 'Medication' },
       [{ v: '', l: 'Choose one' }].concat(Object.keys(MEDINFO), [{ v: '__other', l: 'Other' }]), F.med);
-    sel.addEventListener('change', () => { F.med = sel.value; if (sel.value === '__other') render(); });
+    sel.addEventListener('change', () => { F.med = sel.value; if (sel.value === '__other') refresh(); });
     what = [sel, F.med === '__other' && field({ 'data-keep': 'f-name', placeholder: 'Medication name', maxlength: 60 }),
-      h('div', { class: 'frow' }, field({ 'data-keep': 'f-dose', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Dose (optional)', 'aria-label': 'Dose in mg' }), h('span', { class: 'lbl fixed', text: 'mg' }))];
+      field({ 'data-keep': 'f-dose', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Dose in mg (optional)', 'aria-label': 'Dose in mg' })];
   } else {
     what = [field({ 'data-keep': 'f-name', placeholder: F.type === 'supplement' ? 'e.g. magnesium, vitamin D' : 'e.g. water, nicotine', maxlength: 60, 'aria-label': 'Item' }),
       field({ 'data-keep': 'f-amount', placeholder: 'Amount (optional)', maxlength: 40, 'aria-label': 'Amount' })];
   }
   parts.push(...what);
-  parts.push(h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }),
-    seg([{ v: 'now', l: 'Now' }, { v: 'earlier', l: 'Earlier' }], F.when, v => { F.when = v; render(); }),
-    F.when === 'earlier' && field({ 'data-keep': 'f-time', type: 'time', value: nowHHMM(), 'aria-label': 'Time taken' })));
-  parts.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-keep': 'f-usual' }), 'Save as a one-tap usual'));
-  parts.push(h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: submitFuel }, 'Log it')));
-  return h('div', { class: 'logbar' }, parts);
+  parts.push(seg([{ v: 'now', l: 'Just now' }, { v: 'earlier', l: 'Earlier' }], F.when, v => { F.when = v; refresh(); }));
+  if (F.when === 'earlier') parts.push(field({ 'data-keep': 'f-time', type: 'time', value: nowHHMM(), 'aria-label': 'Time taken' }));
+  parts.push(h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-keep': 'f-usual' }), 'Save as a button'));
+  parts.push(h('button', { class: 'btn primary wide', type: 'button', onclick: submitFuel }, 'Log it'));
+  return h('div', { class: 'form' }, parts);
 }
 function submitFuel() {
   const F = UI.fuel, val = k => { const el = document.querySelector('[data-keep="' + k + '"]'); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
@@ -192,12 +192,13 @@ function submitFuel() {
   clear('f-mg', 'f-name', 'f-dose', 'f-amount', 'f-usual', 'f-time');
   F.drink = ''; F.med = ''; F.when = 'now';
   logEntry(e);
+  if (SHEET.name === 'fuel') closeSheet();
 }
 
 function fuelTodayList(k) {
   const list = entriesOn(k).slice().reverse();
   return list.length
-    ? h('div', { class: 'card' }, h('div', { class: 'list' }, list.map(e => logRow(time12(e.at), shortName(e.item), detailOf(e), () => {
+    ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e => logRow(time12(e.at), shortName(e.item), detailOf(e), () => {
         S.fuel.entries = S.fuel.entries.filter(x => x !== e); commit();
         toast('Removed.', () => { S.fuel.entries.push(e); commit(); });
       }, dotOf(e)))))
@@ -207,15 +208,15 @@ function fuelTodayList(k) {
 /* ── Timeline ─────────────────────────────────────────────── */
 function timelineBlock() {
   const F = UI.fuel, k = addDays(today(), F.day);
-  const nav = h('span', { class: 'row-btns', style: 'gap:6px' },
-    h('button', { class: 'mini', type: 'button', onclick: () => { F.day--; UI.pick.fuel = null; render(); } }, 'Prev'),
-    h('button', { class: 'mini', type: 'button', onclick: () => { F.day = 0; UI.pick.fuel = null; render(); } }, 'Today'),
-    h('button', { class: 'mini', type: 'button', disabled: F.day >= 0 ? true : null, style: F.day >= 0 ? 'opacity:.4' : '', onclick: () => { if (F.day < 0) { F.day++; UI.pick.fuel = null; render(); } } }, 'Next'));
+  const nav = h('div', { class: 'row-btns', style: 'gap:8px' },
+    h('button', { class: 'mini', type: 'button', onclick: () => { F.day--; UI.pick.fuel = null; render(); } }, '← Earlier day'),
+    F.day !== 0 && h('button', { class: 'mini', type: 'button', onclick: () => { F.day = 0; UI.pick.fuel = null; render(); } }, 'Today'),
+    F.day < 0 && h('button', { class: 'mini', type: 'button', onclick: () => { F.day++; UI.pick.fuel = null; render(); } }, 'Later day →'));
   return sec('fuel-tl', 'Timeline', () => h('div', { class: 'blk' },
-    F.day !== 0 && h('p', { class: 'k', text: dayLabel(k) }),
+    nav,
     timeline(k),
-    h('p', { class: 'small', text: 'Estimates, not your dose. Tap the chart for a time.' }),
-    sourcesBlock()), { fold: false, right: nav });
+    h('p', { class: 'small', text: 'Estimates from typical figures, not your dose.' }),
+    sourcesBlock()), { open: true, right: F.day === 0 ? 'today' : dayLabel(k) });
 }
 function timeline(k) {
   const W = Math.min(560, window.innerWidth) - 32;

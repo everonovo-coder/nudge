@@ -25,55 +25,53 @@ const healthOn = k => S.health.entries.filter(e => dayKey(e.at) === k).sort((a, 
 PAGES.health = {
   render() {
     const k = today();
-    UI.health = UI.health || { more: false, type: 'Walk', minutes: 20, when: 'now', addNight: false };
-    const ns = nights(14);
+    UI.health = UI.health || { type: 'Walk', minutes: 20, when: 'now' };
+    const ns = nights(14), es = healthOn(k);
+    const weekMeals = [], weekMove = [];
+    for (let i = 0; i < 7; i++) { const d = healthOn(addDays(k, -i)); weekMeals.push(d.filter(e => e.kind === 'meal').length); weekMove.push(sum(d.filter(e => e.kind === 'move'), e => e.minutes || 0)); }
     return [
-      pageHead('Health', longDate(k)),
+      pageHead('Health', shortDate(k)),
       sleepHero(ns),
-      UI.health.addNight && addNightForm(),
-      sec('h-sleep', 'Sleep · 14 nights', () => sleepChart(ns), { fold: false }),
-      sec('h-today', 'Today', () => healthToday(k), { fold: false }),
-      sec('h-meals', 'Meals · 7 days', mealStrip),
-      sec('h-move', 'Movement · 7 days', moveBars),
+      foodCard(k),
+      moveCard(k),
+      sec('h-today', 'Logged today', () => healthToday(k), { open: true, right: es.length ? es.length + (es.length === 1 ? ' item' : ' items') : 'nothing yet' }),
+      sec('h-sleep', 'Sleep', () => sleepChart(ns), { open: true, right: 'last 14 nights' }),
+      sec('h-meals', 'Meal times', mealStrip, { right: sum(weekMeals) ? sum(weekMeals) + (sum(weekMeals) === 1 ? ' meal' : ' meals') + ' this week' : '' }),
+      sec('h-move', 'Movement', moveBars, { right: sum(weekMove) ? sum(weekMove) + ' min this week' : '' }),
     ];
   },
 };
-
 /* ── Sleep ────────────────────────────────────────────────── */
 function sleepHero(ns) {
   const last = ns[ns.length - 1];
   const week = ns.slice(-7).filter(n => n.ms);
   const bed = usualBed(ns);
   return hud(null,
-    h('div', { class: 'frow', style: 'justify-content:space-between;align-items:flex-start' },
-      h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Last night' }),
-        h('span', { class: 'v big' }, last.ms ? [countNum(Math.floor(last.ms / 36e5), 'int'), 'h ', countNum(Math.round(last.ms / 60000) % 60, 'int'), 'm'] : '—')),
-      h('button', { class: 'pill fixed', type: 'button', onclick: () => { UI.health.addNight = !UI.health.addNight; render(); } },
-        last.ms ? (last.manual ? 'Added by hand' : 'From Rest') : 'Not logged · add')),
-    h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Bed → up' }),
-      h('span', { class: 'v', text: last.ms ? time12(last.start) + ' → ' + time12(last.end) : '–' })),
-    h('div', { class: 'hgrid' },
-      h('div', { class: 'hcell' }, h('span', { class: 'k', text: '7-night avg' }), h('span', { class: 'v', text: week.length ? dur(sum(week, n => n.ms) / week.length) : '–' })),
-      h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Usual bed' }), h('span', { class: 'v', text: bed != null ? clock12(bed) : 'After 3 nights' }))));
+    h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Last night' }),
+      h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => formSheet('night', 'Add last night', addNightForm) }, last.ms ? 'Fix it' : 'Add it')),
+    last.ms
+      ? [h('p', { class: 'big' }, countNum(Math.floor(last.ms / 36e5), 'int'), h('small', { text: 'h' }), ' ', countNum(Math.round(last.ms / 60000) % 60, 'int'), h('small', { text: 'm' })),
+         h('p', { class: 'small', text: 'Bed ' + time12(last.start) + ' → up ' + time12(last.end) + (last.manual ? ' · added by hand' : '') })]
+      : [h('p', { class: 'big', style: 'color:var(--muted)', text: 'Not logged' }), h('p', { class: 'small', text: 'Tap Rest when you lie down and “I’m up” when you get up.' })],
+    h('div', { class: 'pills' },
+      h('span', null, '7-night average ', h('b', { text: week.length ? dur(sum(week, n => n.ms) / week.length) : '–' })),
+      h('span', null, 'Usual bed ', h('b', { text: bed != null ? clock12(bed) : 'after 3 nights' }))));
 }
 function addNightForm() {
   const bed = field({ type: 'time', 'data-keep': 'n-bed', value: '23:30', 'aria-label': 'Bedtime' });
   const up = field({ type: 'time', 'data-keep': 'n-up', value: '07:30', 'aria-label': 'Wake time' });
-  return h('div', { class: 'card', style: 'padding:14px 16px' },
-    h('div', { class: 'form' },
-      h('span', { class: 'k', text: 'Add last night by hand' }),
-      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', style: 'width:44px', text: 'Bed' }), bed, h('span', { class: 'lbl fixed', style: 'width:30px;text-align:right', text: 'Up' }), up),
-      h('div', { class: 'row-btns' },
-        h('button', { class: 'btn primary', type: 'button', onclick: () => {
-          if (!bed.value || !up.value) return;
-          const start = atOnDay(addDays(today(), -1), bed.value);
-          const d = new Date(start), [uh, um] = up.value.split(':').map(Number);
-          d.setHours(uh, um, 0, 0); if (d.getTime() <= start) d.setDate(d.getDate() + 1);
-          const end = d.getTime();
-          if (end > Date.now() + 60e3 || end - start > 20 * 3600e3) { toast('Those times don’t fit last night.'); return; }
-          S.rests.push({ start, end, manual: true }); UI.health.addNight = false; commit(); toast('Night added · ' + dur(end - start));
-        } }, 'Add night'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { UI.health.addNight = false; render(); } }, 'Cancel'))));
+  return h('div', { class: 'form' },
+    h('div', { class: 'frow' }, h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Went to bed' }), bed), h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Got up' }), up)),
+    h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+      if (!bed.value || !up.value) return;
+      const start = atOnDay(addDays(today(), -1), bed.value);
+      const d = new Date(start), [uh, um] = up.value.split(':').map(Number);
+      d.setHours(uh, um, 0, 0); if (d.getTime() <= start) d.setDate(d.getDate() + 1);
+      const end = d.getTime();
+      if (end > Date.now() + 60e3 || end - start > 20 * 3600e3) { toast('Those times don’t fit last night.'); return; }
+      S.rests = S.rests.filter(r => !(r.manual && dayKey(r.end) === today()));
+      S.rests.push({ start, end, manual: true }); commit(); closeSheet(); toast('Night added · ' + dur(end - start));
+    } }, 'Save night'));
 }
 function sleepChart(ns) {
   const W = Math.min(560, window.innerWidth) - 32, H = 150, top = 12, L = 26, B = 22, CH = H - B - 8;
@@ -109,62 +107,61 @@ function addHealth(e, label) {
   S.health.entries.push(entry); commit(); buzz(15);
   toast(label + ' · ' + time12(entry.at), () => { S.health.entries = S.health.entries.filter(x => x !== entry); commit(); });
 }
-function healthToday(k) {
-  const HS = UI.health, es = healthOn(k);
+function foodCard(k) {
   const meals = S.health.entries.filter(e => e.kind === 'meal').sort((a, b) => a.at - b.at);
-  const lastMeal = meals[meals.length - 1];
-  const todayMeals = meals.filter(e => dayKey(e.at) === k);
-  let gap = 0;
-  for (let i = 1; i < todayMeals.length; i++) gap = Math.max(gap, todayMeals[i].at - todayMeals[i - 1].at);
-  if (lastMeal && dayKey(lastMeal.at) === k) gap = Math.max(gap, Date.now() - lastMeal.at);
-
-  const protein = h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-keep': 'h-protein' }), 'Had protein');
-  const quickMeal = size => chip(size, e => {
+  const last = meals[meals.length - 1];
+  const since = last ? Date.now() - last.at : null;
+  const hr = new Date().getHours();
+  const long = since != null ? since > 4 * 3600e3 && hr >= 8 && hr < 23 : hr >= 11 && hr < 23;
+  const size = (v, l) => h('button', { class: 'qbtn wd', type: 'button', onclick: e => {
     pop(e.currentTarget);
     const p = document.querySelector('[data-keep="h-protein"]'), had = !!(p && p.checked);
     if (p) p.checked = false;
-    addHealth({ kind: 'meal', size, protein: had }, size + (had ? ' + protein' : ''));
-  }, { dot: HCOL.meal });
-
-  let more = null;
-  if (HS.more) {
-    const exact = field({ 'data-keep': 'h-min', type: 'number', inputmode: 'numeric', min: 1, placeholder: 'Or exact minutes', 'aria-label': 'Exact minutes' });
-    more = h('div', { class: 'card', style: 'padding:14px 16px' }, h('div', { class: 'form' },
-      h('span', { class: 'lbl', text: 'Type' }),
-      seg(CONFIG.moveTypes, HS.type, v => { HS.type = v; render(); }, 'wrap'),
-      h('span', { class: 'lbl', text: 'Minutes' }),
-      seg([10, 20, 30, 45, 60], HS.minutes, v => { HS.minutes = v; render(); }, 'nums'),
-      exact,
-      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }),
-        seg([{ v: 'now', l: 'Now' }, { v: 'earlier', l: 'Earlier' }], HS.when, v => { HS.when = v; render(); }),
-        HS.when === 'earlier' && field({ 'data-keep': 'h-time', type: 'time', value: nowHHMM(), 'aria-label': 'Time' })),
-      h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => {
-        const ex = parseInt(exact.value, 10), minutes = ex > 0 ? ex : HS.minutes;
-        const tEl = document.querySelector('[data-keep="h-time"]');
-        const at = HS.when === 'earlier' && tEl && tEl.value ? pickedTime(tEl.value) : Date.now();
-        exact.value = ''; HS.more = false; HS.when = 'now';
-        addHealth({ kind: 'move', move: HS.type, minutes, at }, HS.type + ' ' + minutes + ' min');
-      } }, 'Log it'))));
-  }
-
-  return h('div', { class: 'blk' },
-    h('div', { class: 'hgrid' },
-      h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Since last meal' }), h('span', { class: 'v', text: lastMeal ? dur(Date.now() - lastMeal.at) : '–' })),
-      h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Longest gap' }), h('span', { class: 'v', text: gap ? dur(gap) : '–' }))),
-    h('div', { class: 'frow', style: 'flex-wrap:wrap' }, h('span', { class: 'lbl fixed', style: 'width:52px', text: 'Meal' }), h('div', { class: 'chips' }, SIZES.map(quickMeal))),
-    protein,
-    h('div', { class: 'frow', style: 'align-items:flex-start' }, h('span', { class: 'lbl fixed', style: 'width:52px;padding-top:14px', text: 'Move' }),
-      h('div', { class: 'chips' }, CONFIG.quickMoves.map(q => chip(q.type, e => { pop(e.currentTarget); addHealth({ kind: 'move', move: q.type, minutes: q.minutes }, q.type + ' ' + q.minutes + ' min'); }, { dot: HCOL.move, sub: String(q.minutes) })))),
-    h('button', { class: 'link acc', type: 'button', onclick: () => { HS.more = !HS.more; render(); } }, HS.more ? '− Less' : '+ More'),
-    more,
-    es.length
-      ? h('div', { class: 'card' }, h('div', { class: 'list' }, es.slice().reverse().map(e => logRow(time12(e.at),
-          e.kind === 'meal' ? 'Meal · ' + e.size.toLowerCase() : e.move, e.kind === 'meal' ? (e.protein ? 'protein' : '') : e.minutes + ' min',
-          () => { S.health.entries = S.health.entries.filter(x => x !== e); commit(); toast('Removed.', () => { S.health.entries.push(e); commit(); }); },
-          e.kind === 'meal' ? HCOL.meal : HCOL.move))))
-      : empty('Nothing yet.'));
+    addHealth({ kind: 'meal', size: v, protein: had }, l + (had ? ' + protein' : ''));
+  } }, l);
+  return hud(long ? 'warn' : null,
+    h('span', { class: 'k', text: 'Since you last ate' }),
+    h('p', { class: 'big', text: since == null ? '–' : since < 60e3 ? 'Just now' : dur(since) }),
+    long && h('p', { class: 'alert', text: since != null ? 'It’s been over 4 hours.' : 'Nothing logged yet today.' }),
+    h('div', { class: 'scale5', style: 'grid-template-columns:repeat(3,1fr)' }, size('Snack', 'Snack'), size('Small', 'Small meal'), size('Full', 'Full meal')),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-keep': 'h-protein' }), 'It had protein'));
 }
-
+function moveCard(k) {
+  const mins = sum(healthOn(k).filter(e => e.kind === 'move'), e => e.minutes || 0);
+  return h('section', { class: 'card' },
+    h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Move' }), h('span', { class: 'small', text: mins ? mins + ' min today' : '' })),
+    h('div', { class: 'chips' }, CONFIG.quickMoves.map(q => chip(q.type, e => { pop(e.currentTarget); addHealth({ kind: 'move', move: q.type, minutes: q.minutes }, q.type + ' ' + q.minutes + ' min'); }, { dot: HCOL.move, sub: q.minutes + ' min' })),
+      chip('Other…', () => formSheet('move', 'Log movement', moveForm))));
+}
+function moveForm() {
+  const HS = UI.health;
+  const exact = field({ 'data-keep': 'h-min', type: 'number', inputmode: 'numeric', min: 1, placeholder: 'Or type minutes', 'aria-label': 'Exact minutes' });
+  return h('div', { class: 'form' },
+    h('span', { class: 'lbl', text: 'What' }),
+    seg(CONFIG.moveTypes, HS.type, v => { HS.type = v; refresh(); }, 'wrap'),
+    h('span', { class: 'lbl', text: 'How long (minutes)' }),
+    seg([10, 20, 30, 45, 60], HS.minutes, v => { HS.minutes = v; refresh(); }, 'nums'),
+    exact,
+    seg([{ v: 'now', l: 'Just now' }, { v: 'earlier', l: 'Earlier' }], HS.when, v => { HS.when = v; refresh(); }),
+    HS.when === 'earlier' && field({ 'data-keep': 'h-time', type: 'time', value: nowHHMM(), 'aria-label': 'Time' }),
+    h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+      const ex = parseInt(exact.value, 10), minutes = ex > 0 ? ex : HS.minutes;
+      const tEl = document.querySelector('[data-keep="h-time"]');
+      const at = HS.when === 'earlier' && tEl && tEl.value ? pickedTime(tEl.value) : Date.now();
+      exact.value = ''; HS.when = 'now';
+      addHealth({ kind: 'move', move: HS.type, minutes, at }, HS.type + ' ' + minutes + ' min');
+      closeSheet();
+    } }, 'Log it'));
+}
+function healthToday(k) {
+  const es = healthOn(k);
+  return es.length
+    ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, es.slice().reverse().map(e => logRow(time12(e.at),
+        e.kind === 'meal' ? ({ Snack: 'Snack', Small: 'Small meal', Full: 'Full meal' }[e.size] || 'Meal') : e.move, e.kind === 'meal' ? (e.protein ? 'protein' : '') : e.minutes + ' min',
+        () => { S.health.entries = S.health.entries.filter(x => x !== e); commit(); toast('Removed.', () => { S.health.entries.push(e); commit(); }); },
+        e.kind === 'meal' ? HCOL.meal : HCOL.move))))
+    : empty('Nothing yet.');
+}
 /* ── Meals · 7 days: when you ate, one row per day ────────── */
 function mealStrip() {
   const W = Math.min(560, window.innerWidth) - 32, t = today(), L = 40, RH = 22, rows = 7, H = rows * RH + 24;

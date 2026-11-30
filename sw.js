@@ -4,7 +4,7 @@
   time you open the app online. If there's no connection (or it's slow), it
   uses the copy saved on the phone.
 */
-const CACHE = 'nudge-v2';
+const CACHE = 'nudge-v3';
 const FILES = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const FILES = [
   './icons/icon-maskable-512.png',
   './fonts/ibm-plex-sans-latin-400-normal.woff2',
   './fonts/ibm-plex-sans-latin-500-normal.woff2',
+  './fonts/ibm-plex-sans-latin-600-normal.woff2',
   './fonts/ibm-plex-mono-latin-400-normal.woff2',
   './fonts/ibm-plex-mono-latin-500-normal.woff2',
 ];

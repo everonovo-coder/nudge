@@ -1,6 +1,6 @@
 # Nudge (local)
 
-Your ADHD dashboard: Today, Fuel, Health and Balance, the same pages as the original Nudge, rebuilt to run on your phone.
+Your ADHD dashboard: Today, Fuel, Health and Money, the same pages as the original Nudge, rebuilt to run on your phone and laid out for an ADHD brain: one thing at a time, big one-tap buttons, time you can see, and wins that show up as you go.
 No Claude, no account, no server. It works offline, and your entries never leave your phone.
 
 **Open it:** https://everonovo-coder.github.io/nudge/ (in Samsung Internet: menu ≡ → Add page to → Home screen)
@@ -15,7 +15,7 @@ No Claude, no account, no server. It works offline, and your entries never leave
 | `pages/today.js` | Today: the must, Stuck (the 7 CBT steps, 2-minute start, too much at once), check-in, lists, past days. |
 | `pages/fuel.js` | Fuel: meds and caffeine, the timeline, the doctor summary, and the medication timing table with sources. |
 | `pages/health.js` | Health: sleep from the Rest button, meals, movement. |
-| `pages/balance.js` | Balance: balance, savings, goals, streams, entries, the game shelf. |
+| `pages/balance.js` | Money: safe to spend, savings, goals, income streams, history, the game shelf. |
 | `pages/more.js` | More: backup, restore, home screen, storage. |
 | `manifest.webmanifest`, `sw.js`, `icons/`, `fonts/` | Let it install and open offline. The fonts are IBM Plex (OFL licence in `fonts/OFL.txt`). |
 
@@ -43,8 +43,11 @@ Install from one browser and stick with it: Samsung Internet and Chrome keep sep
 ## How it behaves
 
 - **Day:** a new day starts at 5 am, so a late night still counts as the day before.
-- **Must:** one thing a day. If yesterday's wasn't done, Today offers to carry it over. **Stuck?** walks through the 7 CBT steps; your first step and "when" show on the must card.
-- **Check-in:** mood, sleep, energy (1 rough to 5 great) and meds. "Took" also logs your usual medication in Fuel. The last 14 days show as a strip.
+- **Your one thing:** one thing a day, first on Today. If yesterday's wasn't done, Today offers to carry it over. **I'm stuck** walks through the 7 CBT steps; your first step and "when" show on the card.
+- **Day bar:** how much of your day is left before your usual bedtime, and a row of what you've done so far.
+- **Next up:** the first 3 tasks for today; the rest wait behind "Show more".
+- **Check-in:** one question at a time (mood, sleep, energy, meds), one tap each. "Took" also logs your usual medication in Fuel. The last 14 days show as a strip.
 - **Rest:** tap Rest when you lie down and "I'm up" when you get up. It feeds Health's sleep chart. If it's been on for more than 16 hours, it asks whether you forgot it.
-- **Fuel:** estimates only, not your dose. The timeline uses typical published timing for each medication (sources under "Sources and details"). Questions about timing or doses go to your prescriber.
-- **Balance:** set your balance once, then log money in and out. Your spendable money fills your goals in order, top goal first. Goals add 13% tax unless you switch it off.
+- **Fuel:** your usual drinks and meds are one-tap buttons; anything else goes through "+ Something else". Each dose shows how far through it you are. Estimates only, not your dose. The timeline uses typical published timing for each medication (sources under "Sources and details"). Questions about timing or doses go to your prescriber.
+- **Health:** "Since you last ate" turns amber after 4 hours during the day.
+- **Money:** "Safe to spend" is your balance minus savings. Set your balance once, then use Money in and Money out. Safe-to-spend money fills your goals in order, top goal first. Goals add 13% tax unless you switch it off. Tap a goal to reorder, edit or remove it.

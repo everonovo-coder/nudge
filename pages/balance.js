@@ -45,89 +45,79 @@ function streamList() {
 
 PAGES.balance = {
   render() {
-    UI.bal = UI.bal || { adjust: false, sav: false, dir: 'in', stream: '', editGoal: null, cat: '' };
+    UI.bal = UI.bal || { dir: 'in', stream: '', openGoal: null };
     const st = moneyState();
-    const paused = M().shelfPaused;
+    const n = M().goals.length, es = M().entries.length, streams = streamList().length;
     return [
-      pageHead('Balance', CONFIG.currency),
+      pageHead('Money', CONFIG.currency),
       balanceHero(st),
-      UI.bal.adjust && adjustForm(st),
-      UI.bal.sav && savingsPanel(st),
-      sec('b-goals', 'Goals', () => goalsBlock(st), { open: true, right: M().goals.length ? pad(M().goals.length) : '' }),
-      sec('b-log', 'Log money', logMoneyForm),
-      sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(st.yearly) + '/yr expected' : '' }),
-      sec('b-entries', 'Entries', () => entriesBlock(st)),
+      sec('b-goals', 'Goals', () => goalsBlock(st), { open: true, right: n ? n + (n === 1 ? ' goal' : ' goals') : '' }),
+      sec('b-streams', 'Income streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(st.yearly) + '/yr expected' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
+      sec('b-entries', 'History', () => entriesBlock(st), { right: es ? es + ' entries' : '' }),
       h('button', { class: 'sec', type: 'button', onclick: () => go('balance', 'shelf') },
-        h('span', { class: 'sl', text: 'Game shelf · sale ' + (paused ? 'paused' : 'on') }), h('span', { class: 'ln' }), h('span', { class: 'pm', text: '→' })),
+        h('span', { class: 'sl', text: 'Game shelf' }), h('span', { class: 'ln' }), h('span', { class: 'sr', text: 'sale ' + (M().shelfPaused ? 'paused' : 'on') }), h('span', { class: 'pm go', 'aria-hidden': 'true' })),
     ];
   },
 };
-
 /* ── Hero ─────────────────────────────────────────────────── */
-function ringSvg(pct) {
-  const r = 22, c = 2 * Math.PI * r, p = pct == null ? 0 : clamp(pct, 0, 100) / 100;
-  return sv('svg', { class: 'ring', viewBox: '0 0 56 56', role: 'img', 'aria-label': pct == null ? 'No goals yet' : pct + '% of all goals covered' },
-    sv('circle', { cx: 28, cy: 28, r, fill: 'none', stroke: 'var(--line2)', 'stroke-width': 5 }),
-    p > 0 && sv('circle', { cx: 28, cy: 28, r, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': `${(c * p).toFixed(1)} ${c.toFixed(1)}`, transform: 'rotate(-90 28 28)' }),
-    sv('text', { x: 28, y: 32, 'text-anchor': 'middle', text: pct == null ? '–' : Math.min(pct, 999) + '%' }));
-}
+
 function balanceHero(st) {
-  const why = st.spendable < 0 ? 'Below zero' : st.share == null ? 'No goals yet' : Math.min(st.share, 999) + '% of all goals';
+  const cover = st.share == null ? null : clamp(st.share, 0, 100);
   return hud(null,
-    h('div', { class: 'frow', style: 'align-items:flex-start' },
-      h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Balance' }),
-        h('span', { class: 'v big', style: 'font-size:32px;font-family:var(--mono)' }, countNum(st.bal, 'money')),
-        h('span', { class: 'small', text: st.start ? 'Set to ' + money(st.start.amount) + ' on ' + new Date(st.start.setAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Not set' })),
-      h('div', { class: 'fixed', style: 'display:flex;flex-direction:column;align-items:center;gap:2px' }, ringSvg(st.share), h('span', { class: 'small', style: 'font-size:11px', text: why }))),
-    h('div', { class: 'hsplit' },
-      h('div', null, h('span', { class: 'k', text: 'In' }), h('span', { class: 'num', style: 'color:var(--accent);font-family:var(--mono)', text: '+' + money(st.tin) })),
-      h('div', null, h('span', { class: 'k', text: 'Out' }), h('span', { class: 'num out', style: 'font-family:var(--mono)', text: '−' + money(st.tout).replace('−', '') })),
-      st.yearly > 0 && h('div', null, h('span', { class: 'k', text: 'Expected' }), h('span', { class: 'num', style: 'font-family:var(--mono);color:var(--fg2)', text: '+' + money(Math.round(st.yearly / 12 * 100) / 100) + '/mo' }))),
-    h('div', { class: 'row-btns', style: 'justify-content:space-between' },
-      h('button', { class: 'link acc', type: 'button', onclick: () => { UI.bal.adjust = !UI.bal.adjust; UI.bal.sav = false; render(); } }, 'Adjust balance'),
-      h('button', { class: 'link', type: 'button', style: 'color:var(--fg2)', onclick: () => { UI.bal.sav = !UI.bal.sav; UI.bal.adjust = false; render(); } },
-        'Savings ' + money(st.savings) + ' · Spendable ' + money(st.spendable))));
+    h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Safe to spend' }),
+      h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => formSheet('adjust', 'Set your balance', adjustForm) }, st.start ? 'Adjust' : 'Set balance')),
+    h('p', { class: 'big' + (st.spendable < 0 ? ' out' : '') }, countNum(st.spendable, 'money')),
+    h('p', { class: 'small', text: st.start ? 'Balance ' + money(st.bal) + ' · Savings ' + money(st.savings) : 'Tap “Set balance” and type what your account shows.' }),
+    cover != null && [h('div', { class: 'bar', role: 'img', 'aria-label': 'Covers ' + st.share + '% of your goals' }, h('i', { style: 'width:' + cover + '%' })),
+      h('p', { class: 'small', text: st.spendable < 0 ? 'Below zero' : 'Covers ' + Math.min(st.share, 999) + '% of your goals' })],
+    h('div', { class: 'pills' },
+      h('span', null, 'In ', h('b', { style: 'color:var(--accent)', text: '+' + money(st.tin) })),
+      h('span', null, 'Out ', h('b', { class: 'out', text: '−' + money(st.tout).replace('−', '') })),
+      st.yearly > 0 && h('span', null, 'Expected ', h('b', { text: '+' + money(Math.round(st.yearly / 12 * 100) / 100) + '/mo' }))),
+    h('div', { class: 'row-btns' },
+      h('button', { class: 'btn primary', type: 'button', onclick: () => { UI.bal.dir = 'in'; formSheet('money', 'Money in', logMoneyForm); } }, '+ Money in'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { UI.bal.dir = 'out'; formSheet('money', 'Money out', logMoneyForm); } }, '− Money out')),
+    h('button', { class: 'link', type: 'button', style: 'min-height:36px;padding:0', onclick: () => formSheet('savings', 'Savings', () => savingsPanel(moneyState())) }, 'Savings: ' + money(st.savings) + (M().savTarget ? ' of ' + money(M().savTarget) : '') + ' ›'));
 }
-function adjustForm(st) {
-  const inp = field({ 'data-keep': 'b-set', type: 'number', inputmode: 'decimal', step: 'any', placeholder: 'Current balance $', 'aria-label': 'Current balance' });
-  return h('div', { class: 'card', style: 'padding:14px 16px' }, h('div', { class: 'form' },
-    h('p', { class: 'small', text: 'Type what your account shows now. Everything you log after this adds to it or takes from it.' }),
-    h('div', { class: 'frow' }, inp, h('button', { class: 'btn primary fixed', type: 'button', onclick: () => {
+function adjustForm() {
+  const inp = field({ 'data-keep': 'b-set', type: 'number', inputmode: 'decimal', step: 'any', placeholder: 'What your account shows now ($)', 'aria-label': 'Current balance' });
+  return h('div', { class: 'form' },
+    h('p', { class: 'hint', text: 'Everything you log after this adds to it or takes from it.' }),
+    inp,
+    h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
       const v = amount(inp.value); if (!isFinite(v)) { inp.focus(); return; }
-      const prev = M().start; M().start = { amount: v, setAt: Date.now() }; inp.value = ''; UI.bal.adjust = false; commit();
+      const prev = M().start; M().start = { amount: v, setAt: Date.now() }; inp.value = ''; commit(); closeSheet();
       toast('Balance set to ' + money(v), () => { M().start = prev; commit(); });
-    } }, 'Set'))));
+    } }, 'Set balance'));
 }
 function savingsPanel(st) {
-  const amt = field({ 'data-keep': 'b-sav', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'To move $', 'aria-label': 'Amount to move' });
-  const tgt = field({ 'data-keep': 'b-tgt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'Savings target $', 'aria-label': 'Savings target' });
+  const amt = field({ 'data-keep': 'b-sav', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'Amount ($)', 'aria-label': 'Amount to move' });
+  const tgt = field({ 'data-keep': 'b-tgt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'Savings target ($)', 'aria-label': 'Savings target' });
   const move = dir => {
     const v = amount(amt.value); if (!(v > 0)) { amt.focus(); return; }
     if (dir === 'unsave' && v > st.savings) { toast('Savings only has ' + money(st.savings) + '.'); return; }
     M().entries.push({ id: uid(), date: todayCal(), dir, stream: '', amount: v, note: dir === 'save' ? 'To savings' : 'From savings', createdAt: Date.now() });
-    amt.value = ''; commit(); toast((dir === 'save' ? 'Moved ' : 'Took out ') + money(v));
+    amt.value = ''; commit(); closeSheet(); toast((dir === 'save' ? 'Moved ' : 'Took out ') + money(v));
   };
   const target = M().savTarget;
-  return h('div', { class: 'card', style: 'padding:14px 16px' }, h('div', { class: 'form' },
-    h('span', { class: 'k', text: 'Savings' }),
+  return h('div', { class: 'form' },
+    h('p', { class: 'big' }, money(st.savings)),
     target ? [h('div', { class: 'bar' }, h('i', { style: 'width:' + clamp(st.savings / target * 100, 0, 100) + '%' })),
-      h('p', { class: 'small', text: st.savings >= target ? 'Savings target of ' + money(target) + ' reached' : money(st.savings) + ' of ' + money(target) + ' savings target' })] : null,
+      h('p', { class: 'small', text: st.savings >= target ? 'Target of ' + money(target) + ' reached' : money(st.savings) + ' of ' + money(target) + ' target' })] : null,
     amt,
     h('div', { class: 'row-btns' },
-      h('button', { class: 'btn primary', type: 'button', onclick: () => move('save') }, 'Move to savings'),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => move('save') }, 'Put in savings'),
       h('button', { class: 'btn', type: 'button', onclick: () => move('unsave') }, 'Take out')),
     h('div', { class: 'frow' }, tgt, h('button', { class: 'btn fixed', type: 'button', onclick: () => {
       const v = amount(tgt.value); M().savTarget = v > 0 ? v : null; tgt.value = ''; commit();
-    } }, 'Set target'))));
+    } }, 'Set target')));
 }
-
 /* ── Goals: the spendable balance fills goal 1 first, then the next ── */
 function goalsBlock(st) {
   const gs = sortedGoals(); let rem = Math.max(st.spendable, 0);
   const rows = gs.map((g, i) => {
-    if (UI.bal.editGoal === g.id) return goalForm(g);
     const target = tax(g), funded = Math.min(rem, target); rem -= funded;
-    const done = target > 0 && funded >= target;
+    const done = target > 0 && funded >= target, open = UI.bal.openGoal === g.id;
     const days = g.due ? Math.round((fromKey(g.due) - fromKey(todayCal())) / 864e5) : null;
     const when = g.due ? fmtDate(g.due) + ' · ' + (days > 0 ? days + ' days left' : days === 0 ? 'today' : Math.abs(days) + ' days ago') : '';
     const move = d => {
@@ -136,27 +126,28 @@ function goalsBlock(st) {
       [order[j], order[k]] = [order[k], order[j]]; order.forEach((x, n) => { x.prio = n; }); commit();
     };
     return h('div', { class: 'goal' },
-      h('div', { class: 'gt' }, h('span', { class: 'gn', text: g.name }),
-        h('span', { class: 'gf' }, done ? [h('span', { style: 'color:var(--accent)', text: '✓ ' }), money(target)] : [h('b', { text: money(funded) }), ' / ' + money(target)])),
+      h('button', { class: 'gt', type: 'button', 'aria-expanded': String(open), onclick: () => { UI.bal.openGoal = open ? null : g.id; render(); } },
+        h('span', { class: 'gn', text: (i + 1) + '. ' + g.name }),
+        h('span', { class: 'gf' }, done ? [h('span', { style: 'color:var(--accent)', text: '✓ ' }), money(target)] : [h('b', { text: money(funded) }), ' of ' + money(target)])),
       h('div', { class: 'bar' }, h('i', { style: 'width:' + (target > 0 ? (funded / target) * 100 : 0) + '%' })),
-      h('div', { class: 'gm' },
+      (open || when || g.cat) && h('div', { class: 'gm' },
         h('span', { class: 'lvl', title: lvl(g) + ' priority', 'aria-label': lvl(g) + ' priority' }, [0, 1, 2].map(n => h('i', { class: n < 3 - LEVELS.indexOf(lvl(g)) ? 'on' : null }))),
         g.cat && h('span', { class: 'tag', text: g.cat }),
-        h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0;letter-spacing:.06em;text-transform:none;font-family:var(--sans);font-size:13px', onclick: () => { g.taxed = g.taxed === false; commit(); } },
-          g.taxed !== false ? money(g.target) + ' + tax' : 'no tax'),
-        when && h('span', { text: when })),
-      h('div', { class: 'row-btns', style: 'gap:6px' },
-        h('button', { class: 'mini', type: 'button', 'aria-label': 'Move up', disabled: i === 0 ? true : null, onclick: () => move(-1) }, '↑'),
-        h('button', { class: 'mini', type: 'button', 'aria-label': 'Move down', disabled: i === gs.length - 1 ? true : null, onclick: () => move(1) }, '↓'),
-        h('button', { class: 'mini', type: 'button', onclick: () => { UI.bal.editGoal = g.id; render(); } }, 'Edit'),
+        when && h('span', { text: when }),
+        open && h('span', { text: g.taxed !== false ? money(g.target) + ' + ' + CONFIG.salesTax + '% tax' : 'no tax' })),
+      open && h('div', { class: 'row-btns', style: 'gap:8px' },
+        h('button', { class: 'mini', type: 'button', 'aria-label': 'Move up', disabled: i === 0 ? true : null, onclick: () => move(-1) }, '↑ Up'),
+        h('button', { class: 'mini', type: 'button', 'aria-label': 'Move down', disabled: i === gs.length - 1 ? true : null, onclick: () => move(1) }, '↓ Down'),
+        h('button', { class: 'mini', type: 'button', onclick: () => { g.taxed = g.taxed === false; commit(); } }, g.taxed !== false ? 'No tax' : 'Add tax'),
+        h('button', { class: 'mini', type: 'button', onclick: () => formSheet('goal', 'Edit goal', () => goalForm(g)) }, 'Edit'),
         h('button', { class: 'mini', type: 'button', onclick: () => {
-          const all = M().goals, n = all.indexOf(g); all.splice(n, 1); commit();
+          const all = M().goals, n = all.indexOf(g); all.splice(n, 1); UI.bal.openGoal = null; commit();
           toast('Goal removed.', () => { all.splice(n, 0, g); commit(); });
         } }, 'Remove')));
   });
   return h('div', { class: 'blk' },
-    rows.length ? h('div', null, rows) : empty('No goals yet.'),
-    sec('b-addgoal', 'Add a goal', () => goalForm(null)));
+    rows.length ? h('div', { class: 'card' }, rows) : empty('No goals yet. Your spendable money fills them in order, top first.'),
+    h('button', { class: 'btn wide', type: 'button', onclick: () => formSheet('goal', 'New goal', () => goalForm(null)) }, '+ Add a goal'));
 }
 function goalForm(g) {
   const key = g ? 'ge-' : 'g-';
@@ -177,40 +168,39 @@ function goalForm(g) {
     const data = { name: name.value.trim(), target: v, taxed: taxed.checked, level: level.value, cat: cat.value === '__new' ? custom.value.trim() : cat.value, due: due.value || '' };
     if (g) Object.assign(g, data); else M().goals.push(Object.assign({ id: uid(), prio: M().goals.length }, data));
     [name, price, custom, due].forEach(x => { x.value = ''; x.dataset.fresh = '1'; });
-    UI.bal.editGoal = null; commit();
+    commit(); closeSheet();
   };
-  return h('div', { class: 'card', style: 'padding:14px 16px;margin:6px 0' }, h('div', { class: 'form' },
+  return h('div', { class: 'form' },
     name, h('div', { class: 'frow' }, price, h('label', { class: 'check fixed' }, taxed, '+ ' + CONFIG.salesTax + '% tax')),
     h('div', { class: 'frow' }, level, cat), custom,
-    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'By' }), due),
-    h('div', { class: 'row-btns' },
-      h('button', { class: 'btn primary', type: 'button', onclick: saveIt }, g ? 'Save' : 'Add goal'),
-      g && h('button', { class: 'btn ghost', type: 'button', onclick: () => { UI.bal.editGoal = null; render(); } }, 'Cancel'))));
+    h('span', { class: 'lbl', text: 'By when (optional)' }), due,
+    h('button', { class: 'btn primary wide', type: 'button', onclick: saveIt }, g ? 'Save' : 'Add goal'));
 }
 
 /* ── Log money ────────────────────────────────────────────── */
 function logMoneyForm() {
-  const B = UI.bal, names = streamList().filter(s => !s.auto).map(s => s.name);
-  const date = field({ 'data-keep': 'm-date', type: 'date', value: todayCal(), 'aria-label': 'Date' });
+  const B = UI.bal, names = streamList().filter(x => !x.auto).map(x => x.name);
+  const amt = field({ 'data-keep': 'm-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'Amount ($)', 'aria-label': 'Amount' });
   const stream = selectField({ 'data-keep': 'm-stream', 'aria-label': 'Stream' },
-    [{ v: '', l: B.dir === 'in' ? 'Which stream' : 'No stream' }].concat(names, [{ v: '__new', l: 'New stream…' }]), B.stream);
+    [{ v: '', l: B.dir === 'in' ? 'Where from? (optional)' : 'No stream' }].concat(names, [{ v: '__new', l: 'New stream…' }]), B.stream);
   const newName = field({ 'data-keep': 'm-newstream', placeholder: 'New stream name', maxlength: 40 });
   newName.hidden = B.stream !== '__new';
   stream.addEventListener('change', () => { B.stream = stream.value; newName.hidden = stream.value !== '__new'; if (!newName.hidden) newName.focus(); });
-  const amt = field({ 'data-keep': 'm-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: '$', 'aria-label': 'Amount' });
-  const note = field({ 'data-keep': 'm-note', placeholder: 'Note (optional)', maxlength: 80 });
+  const note = field({ 'data-keep': 'm-note', placeholder: B.dir === 'in' ? 'Note (optional)' : 'What for? (optional)', maxlength: 80 });
+  const date = field({ 'data-keep': 'm-date', type: 'date', value: todayCal(), 'aria-label': 'Date' });
   return h('div', { class: 'form' },
-    seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], B.dir, v => { B.dir = v; render(); }),
-    h('div', { class: 'frow' }, date, amt), stream, newName, note,
-    h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => {
+    seg([{ v: 'in', l: 'Money in' }, { v: 'out', l: 'Money out' }], B.dir, v => { B.dir = v; refresh(); }),
+    amt, B.dir === 'in' && [stream, newName], note,
+    h('span', { class: 'lbl', text: 'Date' }), date,
+    h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
       const v = amount(amt.value); if (!(v > 0)) { amt.focus(); return; }
-      let s = stream.value === '__new' ? newName.value.trim() : stream.value;
+      const s = stream.value === '__new' ? newName.value.trim() : (B.dir === 'in' ? stream.value : '');
       if (stream.value === '__new' && s && !M().streams.some(x => x.name === s)) M().streams.push({ id: uid(), name: s, expected: null, note: '' });
       const e = { id: uid(), date: date.value || todayCal(), dir: B.dir, stream: s || '', amount: v, note: note.value.trim(), createdAt: Date.now() };
       M().entries.push(e);
       amt.value = note.value = newName.value = ''; B.stream = '';
-      celebrateMoney(e);
-    } }, 'Add')));
+      closeSheet(); celebrateMoney(e);
+    } }, B.dir === 'in' ? 'Add money in' : 'Add money out'));
 }
 function celebrateMoney(e) {
   commit(); buzz(15); if (e.dir === 'in') SOUND.tick();
@@ -237,7 +227,7 @@ function streamsBlock(st) {
   const per = selectField({ 'data-keep': 's-per', 'aria-label': 'How often' }, ['week', 'month', 'quarter', 'year'].map(p => ({ v: p, l: 'a ' + p })), 'month');
   const when = field({ 'data-keep': 's-when', placeholder: 'When (optional), e.g. around the 20th', maxlength: 60 });
   return h('div', { class: 'blk' },
-    rows.length ? h('div', null, rows) : empty('No streams yet.'),
+    rows.length ? h('div', { class: 'card' }, rows) : empty('No streams yet.'),
     sec('b-addstream', 'Add a stream', () => h('div', { class: 'form' }, name, h('div', { class: 'frow' }, exp, per), when,
       h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => {
         const n = name.value.trim(); if (!n) { name.focus(); return; }
@@ -250,7 +240,7 @@ function streamsBlock(st) {
 function entriesBlock(st) {
   const list = st.es.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
   if (!list.length) return empty('No entries yet.');
-  return h('div', { class: 'card' }, h('div', { class: 'list' }, list.map(e => {
+  return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e => {
     const sign = e.dir === 'out' ? '−' : e.dir === 'in' ? '+' : '';
     const label = e.dir === 'save' ? 'To savings' : e.dir === 'unsave' ? 'From savings' : [e.stream, e.note].filter(Boolean).join(' · ') || (e.dir === 'in' ? 'Money in' : 'Money out');
     return h('div', { class: 'tl' },
@@ -281,7 +271,7 @@ PAGES.shelf = {
     const rows = games.filter(g => F.filter === 'all' || (F.filter === 'Sold' ? isSold(g) : F.filter === 'Sell' || F.filter === 'Keep' ? g.act === F.filter && !isSold(g) : g.plat === F.filter))
       .sort((a, b) => (F.sort === 'value' ? (b.val || 0) - (a.val || 0) : 0) || a.title.localeCompare(b.title));
     return [
-      pageHead('Game shelf', 'rough estimates', 'Balance'),
+      pageHead('Game shelf', 'rough estimates', 'Money'),
       hud(null,
         h('div', { class: 'hgrid' },
           h('div', { class: 'hcell' }, h('span', { class: 'v big num' }, countNum(earned, 'money')), h('span', { class: 'k', text: 'earned so far' })),

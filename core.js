@@ -59,7 +59,8 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { CAN_SAVE = false; toast('Couldn’t save: this browser is blocking storage.'); }
 }
-function commit() { save(); render(); }
+function commit() { save(); render(); if (SHEET.name) renderSheet(); }
+function refresh() { SHEET.name ? renderSheet() : render(); }
 
 /* =====================================================================
    HELPERS
@@ -126,6 +127,8 @@ function pickedTime(hhmm) {
   return t;
 }
 const mustFor = k => S.musts.find(m => m.day === k) || null;
+function greeting() { const hr = new Date().getHours(); return hr < 5 ? 'Still up' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'; }
+const shortDate = k => fromKey(k).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 /* Build an element: h('p', {class:'x', onclick: fn}, 'text', child, ...) */
 function h(tag, props, ...kids) {
@@ -178,8 +181,7 @@ function pageHead(title, sub, back) {
     back && h('button', { class: 'back', type: 'button', onclick: goBack }, '← ' + back),
     h('div', { class: 'phead' },
       h('div', { class: 'pt' }, h('h1', { class: 'ttl', text: title }), sub && h('span', { class: 'dt', text: sub })),
-      h('button', { class: 'restbtn', type: 'button', onclick: restOn }, h('i'), 'Rest')),
-    h('div', { class: 'rule' }),
+      h('button', { class: 'restbtn', type: 'button', onclick: restOn }, icon('moon'), 'Rest')),
   ];
 }
 const hud = (cls, ...kids) => h('section', { class: 'hud' + (cls ? ' ' + cls : '') }, kids);
@@ -191,7 +193,7 @@ function sec(key, label, body, opts = {}) {
   const right = opts.right == null ? null : (opts.right.nodeType ? opts.right : h('span', { class: 'sr', text: opts.right }));
   const head = fold
     ? h('button', { class: 'sec', type: 'button', 'aria-expanded': String(open), onclick: () => { setOpen(key, !open); SHEET.name ? renderSheet() : render(); } },
-        h('span', { class: 'sl', text: label }), h('span', { class: 'ln' }), right, h('span', { class: 'pm', 'aria-hidden': 'true', text: open ? '−' : '+' }))
+        h('span', { class: 'sl', text: label }), h('span', { class: 'ln' }), right, h('span', { class: 'pm', 'aria-hidden': 'true' }))
     : h('div', { class: 'sec' }, h('span', { class: 'sl', text: label }), h('span', { class: 'ln' }), right);
   return h('section', { class: 'blk' }, head, open && (typeof body === 'function' ? body() : body));
 }
@@ -339,6 +341,12 @@ function openSheet(name, renderFn, onClose) {
   history.pushState({ sheet: name }, '');
   renderSheet();
 }
+// A bottom sheet with a title and a form; body() is drawn again on every change.
+function formSheet(name, title, body) {
+  openSheet(name, () => h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'shh' }, h('h2', { text: title }), h('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: closeSheet }, '\u00d7')),
+    body()));
+}
 function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
 function hideSheet(quiet) {
   const cb = SHEET.onClose;
@@ -373,13 +381,23 @@ function swapKeep(box, nodes) {
 /* =====================================================================
    TABS, PAGES AND DRAWING
    ===================================================================== */
-const TABS = [['today', 'Today'], ['fuel', 'Fuel'], ['health', 'Health'], ['balance', 'Balance'], ['more', 'More']];
-const THEME_BG = { today: '#070c12', fuel: '#170b04', health: '#140709', balance: '#06120c', more: '#070c12' };
+const TABS = [['today', 'Today'], ['fuel', 'Fuel'], ['health', 'Health'], ['balance', 'Money'], ['more', 'More']];
+const THEME_BG = { today: '#0b1118', fuel: '#140c07', health: '#130a0d', balance: '#08120d', more: '#0b1118' };
+// Simple line icons (24 x 24)
+const ICONS = {
+  today: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
+  fuel: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3',
+  health: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  balance: 'M4 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3M16 13h1',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+};
+const icon = name => sv('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3 : 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICONS[name] }));
 
 function nav() {
   const n = $('#tabs'); n.textContent = '';
   n.append(h('div', { class: 'in' }, TABS.map(([id, label]) =>
-    h('button', { type: 'button', 'data-t': id, 'aria-current': UI.tab === id ? 'page' : null, onclick: () => go(id) }, label))));
+    h('button', { type: 'button', 'data-t': id, 'aria-current': UI.tab === id ? 'page' : null, onclick: () => go(id) }, icon(id), h('span', { text: label })))));
 }
 function go(tab, sub) {
   if (UI.sub && history.state && history.state.sub) history.replaceState(null, '');
