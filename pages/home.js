@@ -34,8 +34,7 @@ PAGES.home = {
     const pct = clamp((x.xp - L.lo) / (L.hi - L.lo), 0, 1) * 100;
     return [
       h('div', { class: 'htop' },
-        h('h1', { class: 'ttl', text: CONFIG.name }),
-        h('span', { class: 'ver', text: 'V' + VERSION }),
+        h('div', { class: 'brandline' }, h('h1', { class: 'ttl', text: CONFIG.name }), h('span', { class: 'ver', text: 'V' + VERSION })),
         h('button', { class: 'lvb', type: 'button', onclick: () => go('status') }, 'Level ', h('b', { text: String(L.n) }), ' ›'),
         h('span', { class: 'sp' }),
         h('button', { class: 'restpill' + (S.rest.on ? ' on' : ''), type: 'button', onclick: () => go('rest') },
