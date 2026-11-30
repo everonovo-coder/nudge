@@ -134,8 +134,6 @@ function logEntry(e, quiet) {
 function logTime() { const F = UI.fuel; return F.at ? pickedTime(F.at) : Date.now(); }
 function logBlock() {
   const F = UI.fuel, usuals = S.fuel.usuals;
-  const at = field({ 'data-keep': 'f-at', 'data-fresh': '1', type: 'time', value: F.at || nowHHMM(), 'aria-label': 'Time to log at' });
-  at.addEventListener('change', () => { F.at = at.value; render(); });
   const chipFor = (u, isUsual) => chip(shortName(u.item), e => {
     if (isUsual && F.editUsual) { S.fuel.usuals = usuals.filter(x => x !== u); commit(); return; }
     pop(e.currentTarget);
@@ -147,15 +145,21 @@ function logBlock() {
     const key = e.type + '|' + e.item + '|' + detailOf(e);
     if (!seen.has(key) && recent.length < 8) { seen.add(key); recent.push(e); }
   });
+  // The time everything here is logged at. It shows now unless you change it.
+  const at = field({ 'data-keep': 'f-at', 'data-fresh': '1', type: 'time', value: F.at || nowHHMM(), 'aria-label': 'Time to log at' });
+  at.addEventListener('change', () => { F.at = at.value; render(); });
+  const atRow = h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }), at,
+    F.at && h('button', { class: 'link acc fixed', type: 'button', onclick: () => { F.at = ''; render(); } }, 'Back to now'));
+  const chips = usuals.length + recent.length > 0;
   return h('div', { class: 'blk' },
-    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }), at,
-      h('button', { class: 'btn fixed' + (F.at ? '' : ' primary'), type: 'button', onclick: () => { F.at = ''; render(); } }, 'Now')),
+    atRow,
     usuals.length > 0 && [
-      h('div', { class: 'qhead' }, h('span', { class: 'k', text: F.editUsual ? 'Tap one to remove it' : 'My usual · tap to log' + (F.at ? ' at ' + time12(pickedTime(F.at)) : ' now') }),
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: F.editUsual ? 'Tap one to remove it' : 'My usual · tap to log' }),
         h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0', onclick: () => { F.editUsual = !F.editUsual; render(); } }, F.editUsual ? 'Done' : 'Edit')),
       h('div', { class: 'chips' }, usuals.map(u => chipFor(u, true)))],
-    recent.length > 0 && [h('span', { class: 'k', text: 'Recent' }), h('div', { class: 'chips' }, recent.map(e => chipFor(e, false)))],
-    sec('fuel-else', 'Something else', fuelForm));
+    recent.length > 0 && [h('span', { class: 'k', text: 'Recent · tap to log' }), h('div', { class: 'chips' }, recent.map(e => chipFor(e, false)))],
+    // With nothing to tap yet, the form is right here; after that it folds into "Something else".
+    chips ? sec('fuel-else', 'Something else', fuelForm) : h('div', { class: 'card' }, fuelForm()));
 }
 function fuelForm() {
   const F = UI.fuel;
@@ -212,6 +216,8 @@ function submitFuel() {
   }
   clear('f-mg', 'f-name', 'f-dose', 'f-amount', 'f-usual');
   F.drink = ''; F.med = '';
+  // the form stays open after you use it, until you close it yourself
+  if (!('fuel-else' in FOLD)) setOpen('fuel-else', true);
   logEntry(e);
 }
 
