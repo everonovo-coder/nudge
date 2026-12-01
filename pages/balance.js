@@ -15,10 +15,21 @@ const isIn = e => e.dir !== 'out' && e.dir !== 'save' && e.dir !== 'unsave';
 const isSold = g => typeof g.sold === 'number';
 const amount = v => { const n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
 
-// A sold game counts as money in, under the Game shelf stream.
+// A sold game counts as money in, under the Game shelf stream. Its tag is kept on the game.
 function allEntries() {
-  return M().entries.concat(M().games.filter(isSold).map(g => ({ id: 'g:' + g.id, date: g.soldDate, dir: 'in', stream: SHELF, amount: g.sold, note: g.title, createdAt: g.soldAt || 0 })));
+  return M().entries.concat(M().games.filter(isSold).map(g => ({ id: 'g:' + g.id, date: g.soldDate, dir: 'in', stream: SHELF, amount: g.sold, note: g.title, tag: g.tag, createdAt: g.soldAt || 0 })));
 }
+// Tags: one optional tag per entry (entry.tag, or game.tag for a sale). Entries without one are untagged.
+// The list is the tags in settings, then the ones you've made, in the order first used.
+const tagOf = e => (typeof e.tag === 'string' ? e.tag.trim() : '');
+const sameTag = (a, b) => a.toLowerCase() === b.toLowerCase();
+function tagList() {
+  const out = [], add = t => { t = typeof t === 'string' ? t.trim() : ''; if (t && !out.some(x => sameTag(x, t))) out.push(t); };
+  CONFIG.entryTags.forEach(add); M().entries.forEach(e => add(e.tag)); M().games.forEach(g => add(g.tag));
+  return out;
+}
+// A typed tag that matches one you have, whatever its capitals, becomes that one.
+const cleanTag = t => { t = String(t || '').trim().slice(0, 24); return tagList().find(x => sameTag(x, t)) || t; };
 // Your order decides; level and date only break ties for goals never moved.
 // High, then Medium, then Low; your order inside a level; then the earliest date.
 const sortedGoals = () => [...M().goals].sort((a, b) => LEVELS.indexOf(lvl(a)) - LEVELS.indexOf(lvl(b)) || (a.prio ?? 99) - (b.prio ?? 99) || (a.due || '9').localeCompare(b.due || '9'));
@@ -55,6 +66,7 @@ PAGES.balance = {
       balanceHero(st),
       sec('b-goals', 'Goals', () => goalsBlock(st), { fold: false }),
       sec('b-trend', 'Over time', () => trendBlock(st, hst), { open: true, right: hst ? 'by ' + (hst.monthly ? 'month' : 'week') : '' }),
+      sec('b-tags', 'By tag', () => tagsBlock(st), { open: true }),
       sec('b-log', 'Log money', logMoneyForm),
       sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly)) + '/yr expected' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
       sec('b-entries', 'Entries', () => entriesBlock(st), { right: es ? es + (es === 1 ? ' entry' : ' entries') : '' }),
@@ -326,6 +338,30 @@ function trendBlock(st, hst) {
     h('p', { class: 'small', text: picked ? 'Tap it again for the latest ' + what + '.' : 'Tap a ' + what + ' to see it.' }));
 }
 
+/* ── By tag: where money went, or came from, in a period ─────── */
+// Ranked bars, largest first, one colour: amber for spent, green for earned. Untagged comes last.
+function tagsBlock(st) {
+  const B = UI.bal; B.tagDir = B.tagDir || 'out'; B.tagSpan = B.tagSpan || '30';
+  const out = B.tagDir === 'out', from = B.tagSpan === 'all' ? '' : addDays(todayCal(), B.tagSpan === '365' ? -364 : -29);
+  const es = st.es.filter(e => (out ? e.dir === 'out' : isIn(e)) && entryDay(e) >= from);
+  const list = tagList(), by = {};
+  es.forEach(e => { const t0 = tagOf(e), t = t0 && (list.find(x => sameTag(x, t0)) || t0); by[t] = (by[t] || 0) + entryAmt(e); });
+  const total = cents(sum(es, entryAmt));
+  const rows = Object.keys(by).map(t => ({ t, v: cents(by[t]) })).sort((a, b) => (a.t === '') - (b.t === '') || b.v - a.v || a.t.localeCompare(b.t));
+  const pct = v => { const p = v / total * 100; return p < 1 ? 'under 1%' : Math.round(p) + '%'; };
+  const span = B.tagSpan === 'all' ? 'in all' : B.tagSpan === '365' ? 'in the last 12 months' : 'in the last 30 days';
+  return h('div', { class: 'blk', style: 'gap:10px' },
+    seg([{ v: 'out', l: 'Spent' }, { v: 'in', l: 'Earned' }], B.tagDir, v => { B.tagDir = v; render(); }, 'sm'),
+    seg([{ v: '30', l: '30 days' }, { v: '365', l: '12 months' }, { v: 'all', l: 'All' }], B.tagSpan, v => { B.tagSpan = v; render(); }, 'sm'),
+    !es.length ? empty(out ? 'Nothing spent ' + span + '.' : 'Nothing earned ' + span + '.')
+      : rows.length === 1 && rows[0].t === '' ? empty('No tags yet. Tap an entry to give it one, or pick one when you log money.')
+      : [h('p', { class: 'small', text: money(total) + (out ? ' spent ' : ' earned ') + span }),
+        h('div', { class: 'card' }, rows.map(r => h('div', { class: 'goal' },
+          h('div', { class: 'gt' }, h('span', { class: 'gn', style: r.t ? null : 'color:var(--muted);font-weight:500', text: r.t || 'No tag' }),
+            h('span', { class: 'gf' }, h('b', { text: money(r.v) }), ' · ' + pct(r.v))),
+          h('div', { class: 'bar', role: 'img', 'aria-label': (r.t || 'No tag') + ': ' + pct(r.v) }, h('i', { style: 'width:' + (r.v / total * 100).toFixed(1) + '%' + (out ? ';background:var(--out)' : '') + (r.t ? '' : ';opacity:.5') })))))]);
+}
+
 /* ── Log money ────────────────────────────────────────────── */
 function logMoneyForm() {
   const B = UI.bal, names = streamList().filter(x => !x.auto).map(x => x.name);
@@ -337,9 +373,10 @@ function logMoneyForm() {
   stream.addEventListener('change', () => { B.stream = stream.value; newName.hidden = stream.value !== '__new'; if (!newName.hidden) newName.focus(); });
   const note = field({ 'data-keep': 'm-note', placeholder: B.dir === 'in' ? 'Note (optional)' : 'What for? (optional)', maxlength: 80 });
   const date = field({ 'data-keep': 'm-date', type: 'date', value: todayCal(), 'aria-label': 'Date' });
+  const tags = tagPicker(B, 'm-', render);
   return h('div', { class: 'form' },
     seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], B.dir, v => { B.dir = v; render(); }),
-    amt, B.dir === 'in' && [stream, newName], note,
+    amt, B.dir === 'in' && [stream, newName], tags.el, note,
     h('span', { class: 'lbl', text: 'Date' }), date,
     h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
       const v = amount(amt.value); if (!(v > 0)) { amt.focus(); return; }
@@ -348,11 +385,30 @@ function logMoneyForm() {
       const s = B.dir !== 'in' ? '' : isNew ? newName.value.trim() : stream.value;
       if (isNew && s && !M().streams.some(x => x.name === s)) M().streams.push({ id: uid(), name: s, expected: null, note: '' });
       const e = { id: uid(), date: date.value || todayCal(), dir: B.dir, stream: s || '', amount: v, note: note.value.trim(), createdAt: Date.now() };
+      const tag = tags.read(); if (tag) e.tag = tag;
       M().entries.push(e);
-      amt.value = note.value = newName.value = ''; B.stream = '';
+      amt.value = note.value = newName.value = ''; B.stream = ''; B.tag = ''; B.newTag = false; tags.clear();
       celebrateMoney(e);
     } }, 'Add'));
 }
+// Tag chips: one tap picks a tag, a second tap clears it. New tag… opens a box for a name.
+// st holds what's picked (st.tag, st.newTag); redraw is render or renderSheet.
+function tagPicker(st, key, redraw) {
+  const box = field({ 'data-keep': key + 'newtag', placeholder: 'New tag name', maxlength: 24, 'aria-label': 'New tag name' });
+  box.hidden = !st.newTag;
+  const on = t => !st.newTag && st.tag && sameTag(st.tag, t);
+  return {
+    el: h('div', { class: 'form', style: 'gap:8px' },
+      h('span', { class: 'lbl', text: 'Tag (optional)' }),
+      h('div', { class: 'chips tagchips' },
+        tagList().map(t => chip(t, e => { pop(e.currentTarget); st.tag = on(t) ? '' : t; st.newTag = false; redraw(); }, { cls: on(t) ? 'on' : null, aria: on(t) ? t + ', picked. Tap to clear' : 'Tag ' + t })),
+        chip('New tag…', () => { st.newTag = !st.newTag; st.tag = ''; redraw(); if (st.newTag) setTimeout(() => { const b = document.querySelector('[data-keep="' + key + 'newtag"]'); if (b) b.focus(); }, 0); }, { cls: 'edit' + (st.newTag ? ' on' : '') })),
+      box),
+    read: () => (st.newTag ? cleanTag(box.value) : st.tag || ''),
+    clear: () => { box.value = ''; box.dataset.fresh = '1'; },
+  };
+}
+
 function celebrateMoney(e) {
   commit(); buzz(15); if (e.dir === 'in') SOUND.tick();
   toast((e.dir === 'in' ? '+' : '−') + money(e.amount).replace('−', '') + (e.stream ? ' · ' + e.stream : ''), () => { M().entries = M().entries.filter(x => x !== e); commit(); });
@@ -391,24 +447,82 @@ function streamsBlock(st) {
         name.value = exp.value = when.value = ''; commit();
       } }, 'Add stream')))));
 }
+// Edit an entry: amount, date, in or out, stream, tag and note. A game sale changes the game;
+// a savings move keeps its direction. Save and Delete both have Undo.
+function editEntry(e) {
+  UI.ent = { dir: e.dir, tag: tagOf(e), newTag: false, stream: e.stream || '' };
+  formSheet('entry', 'Edit entry', () => entryForm(e));
+}
+function entryForm(e) {
+  const U = UI.ent, sale = e.id.startsWith('g:'), move = e.dir === 'save' || e.dir === 'unsave';
+  const game = sale ? M().games.find(g => g.id === e.id.slice(2)) : null;
+  const amt = field({ 'data-keep': 'e-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: e.amount, placeholder: 'Amount ($)', 'aria-label': 'Amount' });
+  const date = field({ 'data-keep': 'e-date', type: 'date', value: e.date || todayCal(), 'aria-label': 'Date' });
+  const note = field({ 'data-keep': 'e-note', value: e.note || '', placeholder: U.dir === 'in' ? 'Note (optional)' : 'What for? (optional)', maxlength: 80, 'aria-label': 'Note' });
+  const names = streamList().filter(x => !x.auto).map(x => x.name);
+  if (U.stream && U.stream !== '__new' && !names.includes(U.stream)) names.push(U.stream);
+  const stream = selectField({ 'data-keep': 'e-stream', 'aria-label': 'Stream' }, [{ v: '', l: 'No stream' }].concat(names, [{ v: '__new', l: 'New stream…' }]), U.stream);
+  const newName = field({ 'data-keep': 'e-newstream', placeholder: 'New stream name', maxlength: 40 });
+  newName.hidden = U.stream !== '__new';
+  stream.addEventListener('change', () => { U.stream = stream.value; newName.hidden = stream.value !== '__new'; if (!newName.hidden) newName.focus(); });
+  const tags = tagPicker(U, 'e-', renderSheet);
+  const save = () => {
+    const v = amount(amt.value); if (!(v > 0)) { amt.focus(); return; }
+    const tag = tags.read(), day = date.value || e.date || todayCal();
+    if (sale) {
+      if (!game) return;
+      const was = { sold: game.sold, soldDate: game.soldDate, tag: game.tag };
+      Object.assign(game, { sold: v, soldDate: day }); if (tag) game.tag = tag; else delete game.tag;
+      commit(); closeSheet(); toast('Sale saved.', () => { Object.assign(game, was); if (was.tag === undefined) delete game.tag; commit(); });
+      return;
+    }
+    const was = Object.assign({}, e);
+    const isNew = U.dir === 'in' && stream.value === '__new', name = isNew ? newName.value.trim() : stream.value;
+    if (isNew && !name) { newName.focus(); return; }
+    Object.assign(e, { amount: v, date: day, note: note.value.trim() });
+    if (!move) {
+      e.dir = U.dir; e.stream = U.dir === 'in' ? name : '';
+      if (tag) e.tag = tag; else delete e.tag;
+    }
+    if (moneyState().savings < 0) { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, was); toast('That would take savings below zero.'); return; }
+    if (isNew && name && !M().streams.some(x => x.name === name)) M().streams.push({ id: uid(), name, expected: null, note: '' });
+    commit(); closeSheet();
+    toast('Entry saved.', () => { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, was); commit(); });
+  };
+  return h('div', { class: 'form' },
+    !sale && !move && seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], U.dir, v => { U.dir = v; renderSheet(); }),
+    move && h('p', { class: 'small', text: e.dir === 'save' ? 'Moved to savings' : 'Taken out of savings' }),
+    sale && h('p', { class: 'small', text: 'Sold on the Game shelf: ' + (game ? game.title : '') }),
+    h('span', { class: 'lbl', text: 'Amount' }), amt,
+    !sale && !move && U.dir === 'in' && [stream, newName],
+    !move && tags.el,
+    !sale && [h('span', { class: 'lbl', text: 'Note' }), note],
+    h('span', { class: 'lbl', text: 'Date' }), date,
+    h('button', { class: 'btn primary wide', type: 'button', onclick: save }, 'Save'),
+    h('button', { class: 'btn ghost wide', type: 'button', onclick: () => { closeSheet(); removeEntry(e); } }, sale ? 'Undo the sale' : 'Delete entry'));
+}
+function removeEntry(e) {
+  if (e.id.startsWith('g:')) {
+    const g = M().games.find(x => x.id === e.id.slice(2)); if (g) { const was = { sold: g.sold, soldAt: g.soldAt, soldDate: g.soldDate }; Object.assign(g, { sold: null, soldAt: null, soldDate: null }); commit(); toast('Sale removed.', () => { Object.assign(g, was); commit(); }); }
+    return;
+  }
+  const all = M().entries, n = all.indexOf(e); if (n < 0) return;
+  all.splice(n, 1); commit();
+  toast('Entry removed.', () => { all.splice(n, 0, e); commit(); });
+}
+
 function entriesBlock(st) {
   const list = st.es.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
   if (!list.length) return empty('No entries yet.');
   return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e => {
     const sign = e.dir === 'out' ? '−' : e.dir === 'in' ? '+' : '';
     const label = e.dir === 'save' ? 'To savings' : e.dir === 'unsave' ? 'From savings' : [e.stream, e.note].filter(Boolean).join(' · ') || (e.dir === 'in' ? 'Money in' : 'Money out');
+    const tg = tagOf(e);
     return h('div', { class: 'tl' },
       h('span', { class: 't', text: e.date ? fmtDate(e.date) : '' }),
-      h('span', { class: 'w', text: label }),
+      h('button', { class: 'w eb', type: 'button', 'aria-label': 'Edit ' + label, onclick: () => editEntry(e) }, h('span', { text: label }), tg && h('span', { class: 'tag', text: tg })),
       h('span', { class: 'd' + (e.dir === 'out' ? ' out' : ''), style: e.dir === 'in' ? 'color:var(--accent)' : null, text: sign + money(e.amount).replace('−', '') }),
-      h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: () => {
-        if (e.id.startsWith('g:')) {
-          const g = M().games.find(x => x.id === e.id.slice(2)); if (g) { const was = { sold: g.sold, soldAt: g.soldAt, soldDate: g.soldDate }; Object.assign(g, { sold: null, soldAt: null, soldDate: null }); commit(); toast('Sale removed.', () => { Object.assign(g, was); commit(); }); }
-          return;
-        }
-        const all = M().entries, n = all.indexOf(e); all.splice(n, 1); commit();
-        toast('Entry removed.', () => { all.splice(n, 0, e); commit(); });
-      } }, '×'));
+      h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: () => removeEntry(e) }, '×'));
   })));
 }
 
