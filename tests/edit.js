@@ -1,4 +1,4 @@
-// V5.13: edit anything after the fact, one way to edit and delete, small pictures and build-up. Made-up data only.
+// V5.13 and 5.13.1: edit anything after the fact, one way to edit and delete, small pictures and build-up. Made-up data only.
 const { chromium, devices } = require('playwright');
 const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + x : ''));
 const BASE = 'http://127.0.0.1:8123/';
@@ -20,12 +20,13 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   const sheetGone = async () => { await p.waitForTimeout(300); return p.evaluate(() => document.getElementById('sheet').hidden); };
 
   /* Home: tiles have a picture each; a done must can be taken back */
-  await start('2026-12-01T14:00:00', {
+  const homeData = {
     musts: [{ day: '2026-12-01', text: 'Send the form', why: '', doneAt: ET('2026-12-01T11:00:00'), setAt: 1 }],
     rests: [{ start: ET('2026-11-30T23:00:00'), end: ET('2026-12-01T06:00:00') }],
     fuel: { entries: [{ id: 'd', type: 'medication', item: 'Concerta (methylphenidate)', dose: 18, at: ET('2026-12-01T08:00:00') }], usuals: [], meds: [] },
     notes: { stuckStep: 2 },
-  });
+  };
+  await start('2026-12-01T14:00:00', homeData);
   const viz = await p.evaluate(() => [...document.querySelectorAll('.ptile')].map(t => { const v = t.querySelector('.tviz i'); return v ? v.style.width : t.querySelectorAll('.tdots i.on').length + ' of ' + t.querySelectorAll('.tdots i').length; }));
   ok('each Home tile has a small picture', viz.length === 4 && viz.every(Boolean), JSON.stringify(viz));
   ok('Fuel tile: how far through the dose; Health: 7h on a 12h scale with the 7 to 9 h band; Stuck: 3 of 7 steps', await p.evaluate(() => {
@@ -34,6 +35,26 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
       && hl.querySelector('i').style.width === '58.3%' && hl.querySelector('b').style.left === '58.3%' && hl.querySelector('b').style.width === '16.7%';
   }) && viz[3] === '3 of 7');
   ok('Stuck tile names the step', (await txt('.t-stuck .pts')) === 'What kind of thought is it?');
+
+  /* V5.13.1: the pictures line up across each row, whatever the text; the Fuel picture follows its line */
+  const tilesAt = () => p.evaluate(() => [...document.querySelectorAll('.ptile')].map(t => {
+    const v = t.querySelector('.tviz, .tdots').getBoundingClientRect(), hd = t.querySelector('.pth').getBoundingClientRect();
+    return { bar: Math.round(v.bottom), head: Math.round(hd.top), lines: Math.round(t.querySelector('.pts').getBoundingClientRect().height / 18) };
+  }));
+  const lined = ts => Math.abs(ts[0].bar - ts[1].bar) <= 1 && Math.abs(ts[2].bar - ts[3].bar) <= 1 && ts[0].head === ts[1].head && ts[2].head === ts[3].head;
+  let ts = await tilesAt();
+  ok('tile pictures and titles line up across each row', lined(ts), JSON.stringify(ts));
+  await start('2026-12-01T14:00:00', {
+    rests: [{ start: ET('2026-11-30T23:00:00'), end: ET('2026-12-01T07:00:00') }],
+    fuel: { entries: [], usuals: [], meds: [{ id: 'm1', item: 'Concerta (methylphenidate)', dose: 18, time: '', supply: 30, pickup: '2026-11-04' }] },
+    notes: { stuckStep: 3 },
+  });
+  ts = await tilesAt();
+  ok('still lined up when one tile in a row has two lines and the other one', lined(ts) && ts.some((t, i) => t.lines !== ts[i ^ 1].lines), JSON.stringify(ts));
+  ok('Fuel tile: a refill line shows days left as its picture', (await txt('.t-fuel .pts')) === 'Refill Concerta: 3 days left'
+    && await p.evaluate(() => { const f = document.querySelector('.t-fuel .tviz'); return f.classList.contains('refill') && parseFloat(f.querySelector('i').style.width) === 10; }));
+  ok('the sleep goal is a stretch of the bar, not a box', await p.evaluate(() => { const b = getComputedStyle(document.querySelector('.t-health .tviz b')); return b.borderTopWidth === '0px' && b.top === '0px'; }));
+  await start('2026-12-01T14:00:00', homeData);
   ok('a done must shows Not done', await p.locator('.must .mlinks button', { hasText: 'Not done' }).count() === 1);
   await p.click('.must .mlinks button:has-text("Not done")'); await p.waitForTimeout(200);
   ok('Not done takes it back, any time that day', (await st()).musts[0].doneAt === null && !(await p.getAttribute('.must .mdone', 'disabled')));

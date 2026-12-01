@@ -366,18 +366,18 @@ textarea.field{resize:vertical;line-height:1.4}
 .must .mdone{margin-top:4px}
 .must .mdone:disabled{background:var(--raise2);border-color:var(--line2);color:var(--fg2);opacity:1}
 .tiles4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ptile{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;min-height:84px;padding:12px 16px;text-align:left;border-radius:18px;border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 12%,var(--raise));font:600 17px var(--sans);color:var(--fg);transition:transform .12s}
+.ptile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;min-height:84px;padding:12px 16px;text-align:left;border-radius:18px;border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 12%,var(--raise));font:600 17px var(--sans);color:var(--fg);transition:transform .12s}
 .ptile b{color:var(--pc);font-weight:400}
 .ptile .pth{display:flex;align-items:center;gap:8px}
 .ptile .pth svg{width:20px;height:20px;flex:0 0 auto;color:var(--pc)}
 .ptile .pth b{margin-left:auto}
 .ptile .pts{font:400 14px/1.3 var(--sans);color:var(--fg2);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
 /* The small picture on each Home tile */
-.tviz{position:relative;display:block;height:6px;margin-top:2px;border-radius:3px;background:color-mix(in srgb,var(--pc) 20%,transparent)}
-.tviz i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--pc)}
+.tviz{position:relative;display:block;flex:0 0 auto;height:6px;margin-top:auto;border-radius:3px;background:color-mix(in srgb,var(--pc) 20%,transparent)}
+.tviz i{position:absolute;z-index:1;left:0;top:0;bottom:0;border-radius:3px;background:var(--pc)}
 .tviz.med i{background:#338ced}
-.tviz.sleep b{position:absolute;top:-3px;bottom:-3px;border:1px solid color-mix(in srgb,var(--fg) 55%,transparent);border-radius:4px}
-.tdots{display:flex;gap:4px;margin-top:2px}
+.tviz.sleep b{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--pc) 45%,transparent)}
+.tdots{display:flex;flex:0 0 auto;gap:4px;margin-top:auto}
 .tdots i{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--pc) 20%,transparent)}
 .tdots i.on{background:var(--pc)}
 .hdate{margin:-12px 0 -2px;font-size:15px;color:var(--muted)}
@@ -494,18 +494,18 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.13"></script>
-<script src="core.js?v=5.13"></script>
-<script src="pages/home.js?v=5.13"></script>
-<script src="pages/stuck.js?v=5.13"></script>
-<script src="pages/rest.js?v=5.13"></script>
-<script src="pages/fuel.js?v=5.13"></script>
-<script src="pages/meds.js?v=5.13"></script>
-<script src="pages/health.js?v=5.13"></script>
-<script src="pages/balance.js?v=5.13"></script>
-<script src="pages/more.js?v=5.13"></script>
-<script src="pages/notes.js?v=5.13"></script>
-<script src="pages/claude.js?v=5.13"></script>
+<script src="settings.js?v=5.13.1"></script>
+<script src="core.js?v=5.13.1"></script>
+<script src="pages/home.js?v=5.13.1"></script>
+<script src="pages/stuck.js?v=5.13.1"></script>
+<script src="pages/rest.js?v=5.13.1"></script>
+<script src="pages/fuel.js?v=5.13.1"></script>
+<script src="pages/meds.js?v=5.13.1"></script>
+<script src="pages/health.js?v=5.13.1"></script>
+<script src="pages/balance.js?v=5.13.1"></script>
+<script src="pages/more.js?v=5.13.1"></script>
+<script src="pages/notes.js?v=5.13.1"></script>
+<script src="pages/claude.js?v=5.13.1"></script>
 <script>boot();</script>
 </body>
 </html>

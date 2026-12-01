@@ -99,9 +99,11 @@ function tileViz(id) {
   const bar = (pct, cls, extra) => h('span', { class: 'tviz' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' },
     h('i', { style: 'width:' + clamp(pct, 0, 100).toFixed(1) + '%' }), extra);
   try {
-    if (id === 'fuel') {
-      const a = activeMeds(Date.now()).sort((x, y) => y.e.at - x.e.at)[0], st = a && medState(a.e);
-      if (st) return bar(st.pct, 'med');
+    if (id === 'fuel') {   // the picture shows what the tile's line is about
+      const t = fuelTileState();
+      if (t.kind === 'refill') return bar(Math.max(t.due.r.left, 0) / Math.max(Number(t.due.m.supply) || 1, 1) * 100, 'refill');
+      if (t.kind === 'active') { const st = medState(t.a.e); if (st) return bar(st.pct, 'med'); }
+      if (t.kind === 'late') return bar(0, 'med');
       const had = sum(entriesOn(today()).filter(e => e.type === 'caffeine'), e => e.mg || 0);
       return bar(had / CONFIG.caffeineLimit * 100, 'caf');
     }

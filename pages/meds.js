@@ -138,11 +138,24 @@ function bedTs(now = Date.now()) {
   return d.getTime() + Number(mins) * 60e3;
 }
 /* ── The Fuel tile on Home ───────────────────────────────── */
-function fuelTile(now = Date.now()) {
-  const meds = myMeds();
-  const due = meds.map(m => ({ m, r: refillOf(m) })).filter(x => x.r && x.r.soon).sort((a, b) => a.r.left - b.r.left)[0];
-  if (due) return 'Refill ' + shortName(due.m.item) + ': ' + (due.r.left > 0 ? due.r.left + (due.r.left === 1 ? ' day' : ' days') + ' left' : 'out');
+// The med that runs out soonest, when one is within the refill warning.
+function refillDue() {
+  return myMeds().map(m => ({ m, r: refillOf(m) })).filter(x => x.r && x.r.soon).sort((a, b) => a.r.left - b.r.left)[0] || null;
+}
+// What the Fuel tile on Home is about right now. Its line and its picture both follow this.
+function fuelTileState(now = Date.now()) {
+  const due = refillDue();
+  if (due) return { kind: 'refill', due };
   const a = activeMeds(now).sort((x, y) => y.e.at - x.e.at)[0];
+  if (a) return { kind: 'active', a };
+  const late = myMeds().find(m => m.time && !takenToday(m) && now > atOnDay(today(), m.time) + 3600e3);
+  if (late) return { kind: 'late', late };
+  return { kind: 'caffeine' };
+}
+function fuelTile(now = Date.now()) {
+  const t = fuelTileState(now), due = t.due;
+  if (due) return 'Refill ' + shortName(due.m.item) + ': ' + (due.r.left > 0 ? due.r.left + (due.r.left === 1 ? ' day' : ' days') + ' left' : 'out');
+  const a = t.a;
   if (a) {
     const n = shortName(a.e.item), on = a.e.at + (a.info.onset != null ? a.info.onset : 1) * 36e5;
     if (now < on) return n + ' kicks in ~' + time12(on);
@@ -150,8 +163,7 @@ function fuelTile(now = Date.now()) {
     if (now < a.until) return n + ' wears off ~' + time12(a.until);
     return n + ' wearing off';
   }
-  const late = meds.find(m => m.time && !takenToday(m) && now > atOnDay(today(), m.time) + 3600e3);
-  if (late) return shortName(late.item) + ' not logged today';
+  if (t.late) return shortName(t.late.item) + ' not logged today';
   const mg = cafAt(now);
   if (mg >= 1) {
     const bed = bedTs(now), left = now < bed ? cafAt(bed) : 0;
