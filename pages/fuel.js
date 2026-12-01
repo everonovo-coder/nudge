@@ -25,13 +25,15 @@ const shortName = s => String(s || '').split(' (')[0];
 const TYPES = [{ v: 'caffeine', l: 'Caffeine' }, { v: 'medication', l: 'Meds' }, { v: 'supplement', l: 'Supplement' }, { v: 'other', l: 'Other' }];
 
 // Caffeine in the body: ~45 min to peak, half-life from settings.
-function cafAt(t) {
+function cafDose(mg, hr) {
   const ke = Math.LN2 / CONFIG.caffeineHalfLifeHours, ka = 4;
+  return hr <= 0 ? 0 : mg * ka / (ka - ke) * (Math.exp(-ke * hr) - Math.exp(-ka * hr));
+}
+function cafAt(t) {
   let mg = 0;
   for (const e of S.fuel.entries) {
     if (e.type !== 'caffeine' || !e.mg || e.at > t || e.at < t - 48 * 3600e3) continue;
-    const hr = (t - e.at) / 36e5;
-    mg += e.mg * ka / (ka - ke) * (Math.exp(-ke * hr) - Math.exp(-ka * hr));
+    mg += cafDose(e.mg, (t - e.at) / 36e5);
   }
   return Math.max(0, mg);
 }
@@ -57,12 +59,16 @@ PAGES.fuel = {
   render() {
     const k = today();
     UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', at: '', editUsual: false, editT: null, day: 0, range: 14 };
-    const n = entriesOn(k).length;
+    const n = entriesOn(k).length, hasMeds = myMeds().length > 0;
+    const mine = sec('fuel-meds', 'My meds', myMedsBlock, { fold: false });
     return [
       pageHead('Fuel', shortDate(k)),
       rightNow(k),
+      rateCard(k),
+      hasMeds && mine,
       sec('fuel-log', 'Log', logBlock, { fold: false }),
       sec('fuel-today', 'Today', () => fuelTodayList(k), { fold: false, right: n ? n + (n === 1 ? ' entry' : ' entries') : '' }),
+      !hasMeds && mine,
       timelineBlock(),
       sec('fuel-7', 'Last 7 days', fuelWeek),
       sec('fuel-doc', 'For your doctor', doctorBlock),
@@ -91,6 +97,7 @@ function rightNow(k) {
       h('div', { class: 'nowside' },
         h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Today’s peak' }), h('span', { class: 'v', text: peak >= 1 ? Math.round(peak) + ' mg · ' + time12(peakAt) : '–' })),
         under && h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Under ' + CONFIG.feltBelow + ' mg' }), h('span', { class: 'v', text: '~' + time12(under) })))),
+    bedCafLine(now),
     h('div', { class: 'medsnow' },
       h('span', { class: 'k', text: 'Meds' }),
       meds.length ? meds.map(medRow) : h('p', { class: 'v', style: 'font-weight:600;color:var(--fg)', text: 'No meds active' })));
@@ -118,9 +125,13 @@ function medRow(e) {
   const on = e.at + (info.onset != null ? info.onset : 1) * 36e5, lo = e.at + info.dur[0] * 36e5, hi = e.at + info.dur[1] * 36e5;
   const status = now < on ? 'kicks in ~' + time12(on) : now < lo ? 'active · to ~' + time12(lo) : 'wearing off';
   const pct = clamp((now - e.at) / (hi - e.at), 0, 1) * 100;
+  // The heads-up: when it wears off, and a warning in the last hour before it starts to.
+  const span = lo === hi ? time12(lo) : time12(lo) + ' to ' + time12(hi);
+  const wear = now < lo - 3600e3 ? 'Wears off ~' + span : now < lo ? 'Starts wearing off in ' + Math.max(1, Math.round((lo - now) / 60e3)) + ' min' : 'Wearing off, done by ~' + time12(hi);
   return h('div', { class: 'medrow' },
     h('div', { class: 'mt' }, h('span', { text: name }), h('span', { text: status + ' · taken ' + time12(e.at) })),
-    h('div', { class: 'bar' }, h('i', { style: 'width:' + pct.toFixed(1) + '%;background:' + COL.med })));
+    h('div', { class: 'bar' }, h('i', { style: 'width:' + pct.toFixed(1) + '%;background:' + COL.med })),
+    h('p', { class: 'wo' + (now >= lo - 3600e3 ? ' soon' : ''), text: wear }));
 }
 /* ── Log form and one-tap usuals ─────────────────────────── */
 function logEntry(e, quiet) {
@@ -408,6 +419,14 @@ function doctorSummary(days) {
     const mins = es.map(e => (e.at - dayStartTs(dayKey(e.at))) / 60000 + CONFIG.dayStartsAt * 60);
     const doses = [...new Set(es.map(e => e.dose).filter(Boolean))];
     L.push('- ' + shortName(name) + ': on ' + dayCount + ' of ' + days + ' days. Usually around ' + clock12(median(mins)) + ' (' + clock12(Math.min(...mins)) + ' to ' + clock12(Math.max(...mins)) + ').' + (doses.length ? ' Dose ' + doses.join(', ') + ' mg.' : ''));
+    // How it worked, from the one-tap check a few hours after each dose.
+    const rated = es.filter(e => e.rating);
+    if (rated.length) {
+      const c = r => rated.filter(e => e.rating === r).length, fx = {};
+      rated.forEach(e => (e.effects || []).forEach(x => { fx[x] = (fx[x] || 0) + 1; }));
+      L.push('  How it worked (' + rated.length + (rated.length === 1 ? ' day' : ' days') + ' rated): well ' + c('well') + ', okay ' + c('okay') + ', not much ' + c('not') + '.');
+      L.push('  Noticed: ' + (Object.keys(fx).length ? Object.entries(fx).sort((a, b) => b[1] - a[1]).map(([x, n]) => x.toLowerCase() + ' (' + n + ')').join(', ') : 'nothing') + '.');
+    }
   });
   L.push('');
   // caffeine

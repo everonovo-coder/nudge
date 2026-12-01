@@ -84,15 +84,7 @@ function tileStatus(id) {
   try {
     const now = Date.now();
     if (id === 'balance') { const st = moneyState(); return st.start ? money(st.spendable) + ' to spend' : 'Set your balance'; }
-    if (id === 'fuel') {
-      const a = activeMeds(now).sort((x, y) => y.e.at - x.e.at)[0];
-      if (a) {
-        const on = a.e.at + (a.info.onset != null ? a.info.onset : 1) * 36e5;
-        return shortName(a.e.item) + (now < on ? ' kicks in ~' + time12(on) : now < a.until ? ' active to ~' + time12(a.until) : ' wearing off');
-      }
-      const mg = cafAt(now);
-      return mg >= 1 ? Math.round(mg) + ' mg caffeine now' : 'Nothing active';
-    }
+    if (id === 'fuel') return fuelTile(now);
     if (id === 'health') { const n = lastNight(); return n.ms ? 'Slept ' + dur(n.ms) : 'Last night not logged'; }
     if (id === 'stuck') return 'Step ' + (clamp(S.notes.stuckStep || 0, 0, 6) + 1) + ' of 7';
   } catch (e) {}
@@ -100,20 +92,55 @@ function tileStatus(id) {
 }
 
 /* ── Must ─────────────────────────────────────────────────── */
+// A must can be a call or a form. These details travel with it when it's carried, planned or moved.
+const MUST_EXTRA = ['kind', 'phone', 'open', 'close', 'weekdays', 'ready', 'link', 'notes'];
+const extrasOf = m => { const x = {}; MUST_EXTRA.forEach(f => { if (m && m[f] != null && m[f] !== '') x[f] = m[f]; }); return x; };
+const linesOf = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+const telOf = p => 'tel:' + String(p || '').replace(/[^\d+*#,]/g, '');
+const linkOf = u => (/^https?:\/\//i.test(u) ? u : 'https://' + u);
+const dayWord = d => (d === addDays(today(), 1) ? 'tomorrow' : fromKey(d).toLocaleDateString('en-US', { weekday: 'short' }));
+
+// When the place you're calling is open: the rest of today, or the next day it opens.
+function callWindow(m, now = Date.now()) {
+  if (!m || !m.open || !m.close) return null;
+  const [oh, om] = m.open.split(':').map(Number), [ch, cm] = m.close.split(':').map(Number);
+  const base = new Date(now); base.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(base); d.setDate(base.getDate() + i);
+    if (m.weekdays !== false && (d.getDay() === 0 || d.getDay() === 6)) continue;
+    const o = new Date(d), c = new Date(d); o.setHours(oh, om, 0, 0); c.setHours(ch, cm, 0, 0);
+    if (c <= o || now >= c.getTime()) continue;
+    return { open: o.getTime(), close: c.getTime(), isOpen: now >= o.getTime(), day: keyOf(o), days: i };
+  }
+  return null;
+}
+function callLine(w, now = Date.now()) {
+  if (w.isOpen) { const left = w.close - now; return 'Open now \u00b7 closes ' + (left <= 3600e3 ? 'in ' + Math.max(1, Math.round(left / 60e3)) + ' min' : time12(w.close)); }
+  if (w.days === 0) return 'Opens ' + time12(w.open);
+  return 'Closed now \u00b7 opens ' + (w.days === 1 ? 'tomorrow' : fromKey(w.day).toLocaleDateString('en-US', { weekday: 'short' })) + ' ' + time12(w.open);
+}
+
 function mustCard(k) {
   const m = mustFor(k);
   if (!m || UI.editMust) return mustForm(m, k);
-  const done = !!m.doneAt, pay = payParts(m.why);
+  UI.mustKind = null;
+  const done = !!m.doneAt, pay = payParts(m.why), now = Date.now();
+  const special = m.kind === 'call' || m.kind === 'form';
   const glow = UI.glowMust; UI.glowMust = false;
   const next = done && openItems('today')[0];
   return hud('must' + (done ? ' done' : '') + (glow ? ' glow' : ''),
     h('div', { class: 'mh' },
       h('span', { class: 'k', text: 'Must \u00b7 ' + weekday(k) }),
-      !done && h('button', { class: 'link', type: 'button', onclick: () => { UI.editMust = true; render(); } }, 'Edit')),
+      !done && h('span', { class: 'mlinks' },
+        h('button', { class: 'link', type: 'button', onclick: () => remindMust(m) }, m.remindAt && m.remindAt > now ? 'Reminder ' + time12(m.remindAt) : 'Remind me'),
+        h('button', { class: 'link', type: 'button', onclick: () => { UI.editMust = true; render(); } }, 'Edit'))),
     pay && h('p', { class: 'pay' }, pay[0], pay[1] && h('small', { text: pay[1] })),
     h('p', { class: 'task', text: m.text }),
+    !done && m.kind === 'call' && callBlock(m, k, now),
+    !done && m.kind === 'form' && formBlock(m),
+    special && notesField(m, done),
     h('button', {
-      class: 'btn primary wide mdone', type: 'button', disabled: done ? true : null,
+      class: 'btn wide mdone' + (special && !done ? '' : ' primary'), type: 'button', disabled: done ? true : null,
       onclick: e => celebrate(e, () => {
         m.doneAt = Date.now(); UI.glowMust = true; commit();
         toast('Must done \u00b7 +' + CONFIG.xpPerMust + ' XP', () => { m.doneAt = null; commit(); });
@@ -125,6 +152,80 @@ function mustCard(k) {
       h('div', { class: 'frow' }, h('span', { class: 'nt', text: next.text }),
         h('button', { class: 'btn fixed', type: 'button', onclick: e => { pop(e.currentTarget); buzz(12); SOUND.tick(); next.doneAt = Date.now(); commit(); toast('Done: ' + next.text, () => { next.doneAt = null; commit(); }); } }, 'Done'))));
 }
+// Call mode: whether they're open, one tap to call, what to have ready.
+function callBlock(m, k, now) {
+  const w = callWindow(m, now);
+  const later = w && w.day > k;   // closed for the rest of this must's day
+  return [
+    w && h('p', { class: 'callst' + (w.isOpen ? ' open' : ''), text: callLine(w, now) }),
+    m.phone && h('a', { class: 'btn wide callbtn' + (!w || w.isOpen ? ' primary' : ''), href: telOf(m.phone) }, 'Call ' + m.phone),
+    later && h('button', { class: 'btn wide movebtn', type: 'button', onclick: () => moveMust(m, w.day) }, 'Move it to ' + dayWord(w.day)),
+    readyList(m, 'Have ready'),
+  ];
+}
+// Form mode: the link and what you need.
+function formBlock(m) {
+  return [
+    m.link && h('a', { class: 'btn primary wide', href: linkOf(m.link), target: '_blank', rel: 'noopener' }, 'Open the form'),
+    readyList(m, 'What you need'),
+  ];
+}
+function readyList(m, label) {
+  const ls = linesOf(m.ready);
+  if (!ls.length) return null;
+  const ticked = new Set(m.readyDone || []);
+  return h('div', { class: 'ready' }, h('span', { class: 'k', text: label }),
+    ls.map((t, i) => h('label', { class: 'check' },
+      h('input', { type: 'checkbox', checked: ticked.has(i), onchange: e => {
+        const s = new Set(m.readyDone || []); if (e.target.checked) s.add(i); else s.delete(i);
+        m.readyDone = [...s]; save();
+      } }), h('span', { text: t }))));
+}
+// Notes save as you type: the reference number, who you spoke to, where you left off.
+function notesField(m, done) {
+  if (done) return m.notes ? h('p', { class: 'mnotes', text: m.notes }) : null;
+  const t = h('textarea', { class: 'field', 'data-keep': 'must-notes', rows: 2, maxlength: 600, value: m.notes || '', 'aria-label': 'Notes',
+    placeholder: m.kind === 'call' ? 'Notes: reference number, who you spoke to, what\u2019s next' : 'Where you left off' });
+  t.addEventListener('input', () => { m.notes = t.value; save(); });
+  return t;
+}
+// Closed for the day: the must moves to the next day they're open, and is that day's must.
+function moveMust(m, day) {
+  const there = mustFor(day);
+  if (there) {
+    if (!confirm(dayWord(day).replace(/^t/, 'T') + ' already has a must (\u201c' + there.text + '\u201d). Use this one instead? The other goes on Today.')) return;
+    S.items.unshift({ id: uid(), text: there.text, value: there.why || '', list: 'today', doneAt: null, created: Date.now() });
+    S.musts = S.musts.filter(x => x !== there);
+  }
+  S.musts = S.musts.filter(x => x !== m);
+  S.musts.push(Object.assign({ day, text: m.text, why: m.why || '', doneAt: null, setAt: Date.now(), from: m.day }, extrasOf(m)));
+  buzz(10); commit();
+  toast('Moved to ' + dayWord(day) + '. It\u2019s the must that day.');
+}
+// A calendar reminder for the must, at a time you pick.
+function remindMust(m) {
+  const now = Date.now(), w = m.kind === 'call' && callWindow(m, now);
+  let at = m.remindAt && m.remindAt > now ? m.remindAt : null;
+  if (!at && w && !w.isOpen && w.days === 0) at = w.open;   // when they open
+  if (!at) at = Math.ceil((now + 30 * 60e3) / (15 * 60e3)) * 15 * 60e3;
+  const d0 = new Date(at), dv = pad(d0.getHours()) + ':' + pad(d0.getMinutes());
+  formSheet('remind', 'Remind me', () => {
+    const t = field({ 'data-keep': 'rm-time', type: 'time', value: dv, 'aria-label': 'Time' });
+    return h('div', { class: 'form' },
+      h('p', { class: 'small', text: 'Puts the must in your calendar at this time. Your calendar sends the reminder, even when Nudge is closed.' }),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }), t),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+        if (!t.value) { t.focus(); return; }
+        const when = atOnDay(m.day, t.value);
+        if (when < Date.now()) { toast('That time has passed. Pick a later one.'); return; }
+        m.remindAt = when; save();
+        saveIcs('nudge-must.ics', icsFile(icsEvent({ id: 'must-' + m.day, title: 'Must: ' + m.text, note: mustNote(m), date: keyOf(new Date(when)), time: t.value })), m.text);
+        closeSheet();
+      } }, 'Add to calendar'));
+  });
+}
+const mustNote = m => [m.why, m.phone && 'Call ' + m.phone, m.link && linkOf(m.link)].concat(linesOf(m.ready)).filter(Boolean).join('\n');
+
 // Only the most recent earlier must is offered, so old ones don't follow you around.
 function carryCandidate(k) {
   const prev = S.musts.filter(m => m.day < k).sort((a, b) => (a.day < b.day ? 1 : -1))[0];
@@ -137,6 +238,7 @@ function makeMust(it, day) {
   if (m) {
     if (!confirm('Replace the must (\u201c' + m.text + '\u201d)? It goes back on Today.')) return false;
     S.items.unshift({ id: uid(), text: m.text, value: m.why || '', list: 'today', doneAt: null, created: Date.now() });
+    MUST_EXTRA.concat('readyDone', 'remindAt').forEach(f => delete m[f]);
     Object.assign(m, { text: it.text, why: it.value && /[$\d]/.test(it.value) ? it.value : '' });
   } else S.musts.push({ day: k, text: it.text, why: it.value && /[$\d]/.test(it.value) ? it.value : '', doneAt: null, setAt: Date.now() });
   S.items = S.items.filter(x => x !== it);
@@ -145,36 +247,57 @@ function makeMust(it, day) {
 }
 function mustForm(m, k) {
   const carry = !m && carryCandidate(k);
+  const kind = UI.mustKind || (m && m.kind) || 'task';
   const t = field({ 'data-keep': 'must-text', placeholder: 'The must for today', value: m ? m.text : '', maxlength: 140, enterkeyhint: 'next', 'aria-label': 'Must' });
   const w = field({ 'data-keep': 'must-why', placeholder: 'Payoff (optional), e.g. $50/mo', value: m ? m.why || '' : '', maxlength: 40, enterkeyhint: 'done', 'aria-label': 'Payoff' });
   t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); w.focus(); } });
+  // Call and form details
+  const ph = field({ 'data-keep': 'must-phone', type: 'tel', inputmode: 'tel', placeholder: 'Phone number', value: (m && m.phone) || '', maxlength: 40, 'aria-label': 'Phone number' });
+  const op = field({ 'data-keep': 'must-open', type: 'time', value: (m && m.open) || '09:00', 'aria-label': 'Opens at' });
+  const cl = field({ 'data-keep': 'must-close', type: 'time', value: (m && m.close) || '17:00', 'aria-label': 'Closes at' });
+  const wk = h('input', { type: 'checkbox', 'data-keep': 'must-wkd', checked: !m || m.weekdays !== false });
+  const ln = field({ 'data-keep': 'must-link', type: 'text', inputmode: 'url', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Link to the form', value: (m && m.link) || '', maxlength: 500, 'aria-label': 'Link to the form' });
+  const rd = h('textarea', { class: 'field', 'data-keep': 'must-ready', rows: 3, maxlength: 800, value: (m && m.ready) || '',
+    placeholder: kind === 'call' ? 'Have ready, or what to say. One per line.' : 'What you need. One per line.', 'aria-label': kind === 'call' ? 'Have ready' : 'What you need' });
+  const clear = () => { [t, w, ph, ln, rd].forEach(el => { el.value = ''; }); UI.mustKind = null; };
   function set(e) {
     e.preventDefault();
     const text = t.value.trim();
     if (!text) { t.focus(); return; }
-    if (m) { m.text = text; m.why = w.value.trim(); }
-    else S.musts.push({ day: k, text, why: w.value.trim(), doneAt: null, setAt: Date.now() });
-    t.value = w.value = '';
-    UI.editMust = false; buzz(10); commit();
+    const x = {};
+    if (kind === 'call') Object.assign(x, { kind, phone: ph.value.trim(), open: op.value, close: cl.value, weekdays: wk.checked, ready: rd.value.trim() });
+    if (kind === 'form') Object.assign(x, { kind, link: ln.value.trim(), ready: rd.value.trim() });
+    const target = m || { day: k, doneAt: null, setAt: Date.now() };
+    if ((target.ready || '') !== (x.ready || '')) target.readyDone = [];
+    MUST_EXTRA.filter(f => f !== 'notes').forEach(f => delete target[f]);
+    Object.assign(target, { text, why: w.value.trim() });
+    for (const f in x) if (x[f] !== '' && x[f] != null) target[f] = x[f];
+    if (!m) S.musts.push(target);
+    clear(); UI.editMust = false; buzz(10); commit();
   }
   // Nothing set yet: the oldest things on your lists are one tap away.
   const picks = !m ? openItems('today').slice().sort((a, b) => (a.created || 0) - (b.created || 0)).concat(openItems('coming').filter(i => i.date)).slice(0, 3) : [];
   return hud('must',
     h('div', { class: 'mh' }, h('span', { class: 'k', text: 'Must \u00b7 ' + weekday(k) }),
-      m && h('button', { class: 'link', type: 'button', onclick: () => { t.value = w.value = ''; UI.editMust = false; render(); } }, 'Cancel')),
+      m && h('button', { class: 'link', type: 'button', onclick: () => { clear(); UI.editMust = false; render(); } }, 'Cancel')),
     carry && h('button', {
       class: 'carry', type: 'button',
       onclick: () => {
-        S.musts.push({ day: k, text: carry.text, why: carry.why || '', doneAt: null, setAt: Date.now(), from: carry.day });
+        S.musts.push(Object.assign({ day: k, text: carry.text, why: carry.why || '', doneAt: null, setAt: Date.now(), from: carry.day }, extrasOf(carry)));
         carry.movedTo = k; commit();
       },
     }, h('span', { class: 'k', text: 'Carry over from ' + shortDay(carry.day).toLowerCase() }), carry.text),
-    h('form', { class: 'form', onsubmit: set }, t, w,
+    h('form', { class: 'form', novalidate: true, onsubmit: set }, t, w,
+      seg([{ v: 'task', l: 'Task' }, { v: 'call', l: 'Call' }, { v: 'form', l: 'Form' }], kind, v => { UI.mustKind = v; render(); }),
+      kind === 'call' && [ph,
+        h('div', { class: 'frow hours' }, h('span', { class: 'lbl fixed', text: 'Open' }), op, h('span', { class: 'lbl fixed', text: 'to' }), cl),
+        h('label', { class: 'check' }, wk, 'Weekdays only'), rd],
+      kind === 'form' && [ln, rd],
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn primary', type: 'submit' }, m ? 'Save' : 'Set'),
         m && h('button', { class: 'btn ghost', type: 'button', onclick: () => {
           if (!confirm('Clear today\u2019s must?')) return;
-          S.musts = S.musts.filter(x => x !== m); t.value = w.value = ''; UI.editMust = false; commit();
+          S.musts = S.musts.filter(x => x !== m); clear(); UI.editMust = false; commit();
         } }, 'Clear'))),
     picks.length > 0 && [h('span', { class: 'k', text: 'Or pick one from your list' }),
       h('div', { class: 'chips' }, picks.map(it => chip(it.text, () => makeMust(it, k), { sub: it.date ? dateLabel(it.date) : it.value || '' })))]);
@@ -220,7 +343,7 @@ function openPlan() {
           const cur = mustFor(t2);
           if (cur) Object.assign(cur, { text: mt, why: why.value.trim() });
           else S.musts.push({ day: t2, text: mt, why: why.value.trim(), doneAt: null, setAt: Date.now() });
-          if (m && !m.doneAt && m.text === mt) m.movedTo = t2;
+          if (m && !m.doneAt && m.text === mt) { m.movedTo = t2; Object.assign(mustFor(t2), extrasOf(m)); }
           const fromItem = left.find(i => i.text === mt);
           if (fromItem) S.items = S.items.filter(x => x !== fromItem);
         }
@@ -295,22 +418,38 @@ function openItem(it) {
       } }, 'Delete'));
   });
 }
-// An all-day calendar event with a reminder in the morning. Your calendar app does the reminding.
-function addToCalendar(it) {
-  if (!it.date) { toast('Pick a date first.'); return; }
-  const esc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-  const d0 = it.date.replace(/-/g, ''), d1 = addDays(it.date, 1).replace(/-/g, '');
+/* ── Calendar files: your calendar app does the reminding, even with Nudge closed ── */
+const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+// Long lines are folded the way calendar files expect.
+const icsFold = l => { const c = Array.from(l), out = []; for (let i = 0; i < c.length; i += 60) out.push(c.slice(i, i + 60).join('')); return out.join('\r\n '); };
+// One event on a calendar date: all day (reminder at reminderHour), or at a time (reminder right then).
+// Times are local, so a daily reminder stays at the same clock time when the clocks change.
+function icsEvent({ id, title, note, date, time, mins = 15, daily = false }) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nudge//local//EN', 'BEGIN:VEVENT',
-    'UID:' + it.id + '@nudge', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d0, 'DTEND;VALUE=DATE:' + d1,
-    'SUMMARY:' + esc(it.text), it.value ? 'DESCRIPTION:' + esc(it.value) : null,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(it.text), 'TRIGGER:PT' + CONFIG.reminderHour + 'H', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n') + '\r\n';
-  const name = 'nudge-' + it.date + '.ics', file = new File([ics], name, { type: 'text/calendar' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: it.text }).catch(() => {}); return; }
+  let span, trig;
+  if (time) {
+    const [hh, mm] = time.split(':').map(Number), s = fromKey(date); s.setHours(hh, mm, 0, 0);
+    const e = new Date(s.getTime() + mins * 60e3), f = d => keyOf(d).replace(/-/g, '') + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+    span = ['DTSTART:' + f(s), 'DTEND:' + f(e)]; trig = 'TRIGGER:PT0S';
+  } else {
+    span = ['DTSTART;VALUE=DATE:' + date.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + addDays(date, 1).replace(/-/g, '')]; trig = 'TRIGGER:PT' + CONFIG.reminderHour + 'H';
+  }
+  return ['BEGIN:VEVENT', 'UID:' + id + '@nudge', 'DTSTAMP:' + stamp, ...span, daily && 'RRULE:FREQ=DAILY',
+    'SUMMARY:' + icsEsc(title), note && 'DESCRIPTION:' + icsEsc(note),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(title), trig, 'END:VALARM', 'END:VEVENT'].filter(Boolean);
+}
+const icsFile = ev => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nudge//local//EN', ...ev, 'END:VCALENDAR'].map(icsFold).join('\r\n') + '\r\n';
+function saveIcs(name, ics, title) {
+  const file = new File([ics], name, { type: 'text/calendar' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title }).catch(() => {}); return; }
   const url = URL.createObjectURL(file), a = h('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   toast('Saved. Open it to add it to your calendar.');
+}
+// An item with a date: an all-day event with a reminder in the morning.
+function addToCalendar(it) {
+  if (!it.date) { toast('Pick a date first.'); return; }
+  saveIcs('nudge-' + it.date + '.ics', icsFile(icsEvent({ id: it.id, title: it.text, note: it.value, date: it.date })), it.text);
 }
 // Done: what you finished in the last 7 days, and always at least your 5 most recent.
 function doneSection() {

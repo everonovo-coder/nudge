@@ -14,6 +14,7 @@
   - pages/health.js  Health: sleep, meals, movement
   - pages/balance.js Balance: money, goals, game shelf
   - pages/more.js    Backup: backup, restore, install, storage
+  - pages/meds.js    My meds, refills, how it worked, med guide (part of Fuel)
   - pages/notes.js   Patch notes (tap the version on Home)
   manifest.webmanifest, sw.js, icons/, fonts/ only help it install and work offline.
 -->
@@ -310,6 +311,41 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .note-card.cur{border-color:var(--accent-line)}
 .note-card .nv{font:600 18px var(--sans);color:var(--fg)}
 .notes{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--fg2)}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.must .mlinks{display:flex;gap:18px}
+.callst{margin:0;font:500 15px var(--sans);color:var(--muted)}
+.callst.open{color:var(--accent)}
+.ready{display:flex;flex-direction:column}
+.ready .check{min-height:40px;color:var(--fg)}
+.ready .check input:checked+span{color:var(--muted);text-decoration:line-through}
+.mnotes{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;color:var(--fg2)}
+.frow.hours .field{flex:1;min-width:0}
+textarea.field{resize:vertical;line-height:1.4}
+.mymeds{gap:14px}
+.mymed{display:flex;flex-direction:column;gap:6px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.mmh{display:flex;justify-content:space-between;align-items:center}
+.mmh .link{min-height:32px;padding:0}
+.mmn{font:600 18px var(--sans);color:var(--fg)}
+.mmt,.mmr{flex:1;min-width:0;font-size:15px;color:var(--fg2)}
+.mmt.ok{color:var(--fg)}
+.mmr.warn{color:var(--warn)}
+.medrow .wo{margin:0;font-size:14px;color:var(--muted)}
+.medrow .wo.soon{color:var(--warn)}
+.bedcaf{display:flex;flex-direction:column;gap:2px;padding-top:12px;border-top:1px solid var(--line2);font-size:15px;color:var(--fg2)}
+.bedcaf b{color:var(--fg);font-weight:600}
+.gcard{padding:0}
+.gcard summary{list-style:none;display:flex;flex-direction:column;gap:2px;padding:16px 48px 16px 18px;position:relative;cursor:pointer}
+.gcard summary::-webkit-details-marker{display:none}
+.gcard summary::after{content:'+';position:absolute;right:18px;top:13px;font:400 24px var(--sans);color:var(--accent)}
+.gcard details[open] summary::after{content:'\2212'}
+.gcard summary b{font:600 18px var(--sans);color:var(--fg)}
+.gcard summary span{font-size:14px;color:var(--muted)}
+.gb{display:flex;flex-direction:column;gap:6px;padding:0 18px 18px}
+.gb h3{margin:8px 0 0;font:600 13px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.gb p,.gb ul{margin:0;font-size:15px;color:var(--fg2)}
+.gb ul{padding-left:1.15em;display:flex;flex-direction:column;gap:4px}
+.ghelp{border-color:rgba(242,166,90,.45)}
+.ghelp p{margin:0;font-size:15px;color:var(--fg2)}
 .htop .sp{flex:1}
 .lvb{min-height:36px;padding:0 12px;border:1px solid var(--accent-line);border-radius:999px;background:var(--accent-soft);font:500 14px var(--sans);color:var(--fg2)}
 .lvb b{color:var(--fg);font-weight:600}
@@ -328,7 +364,7 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .ptile .pth{display:flex;align-items:center;gap:8px}
 .ptile .pth svg{width:20px;height:20px;flex:0 0 auto;color:var(--pc)}
 .ptile .pth b{margin-left:auto}
-.ptile .pts{font:400 14px/1.3 var(--sans);color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptile .pts{font:400 14px/1.3 var(--sans);color:var(--fg2);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
 .hdate{margin:-12px 0 -2px;font-size:15px;color:var(--muted)}
 .nextup{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line2)}
 .nextup .nt{color:var(--fg);font-weight:500;overflow-wrap:anywhere}
@@ -399,16 +435,17 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.2"></script>
-<script src="core.js?v=5.2"></script>
-<script src="pages/home.js?v=5.2"></script>
-<script src="pages/stuck.js?v=5.2"></script>
-<script src="pages/rest.js?v=5.2"></script>
-<script src="pages/fuel.js?v=5.2"></script>
-<script src="pages/health.js?v=5.2"></script>
-<script src="pages/balance.js?v=5.2"></script>
-<script src="pages/more.js?v=5.2"></script>
-<script src="pages/notes.js?v=5.2"></script>
+<script src="settings.js?v=5.3"></script>
+<script src="core.js?v=5.3"></script>
+<script src="pages/home.js?v=5.3"></script>
+<script src="pages/stuck.js?v=5.3"></script>
+<script src="pages/rest.js?v=5.3"></script>
+<script src="pages/fuel.js?v=5.3"></script>
+<script src="pages/meds.js?v=5.3"></script>
+<script src="pages/health.js?v=5.3"></script>
+<script src="pages/balance.js?v=5.3"></script>
+<script src="pages/more.js?v=5.3"></script>
+<script src="pages/notes.js?v=5.3"></script>
 <script>boot();</script>
 </body>
 </html>

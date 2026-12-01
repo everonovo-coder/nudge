@@ -5,6 +5,15 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.3', date: 'Nov 30', items: [
+    'Remind me on the must: puts it in your calendar at a time you pick, so you get a reminder even with Nudge closed.',
+    'A must can be a call: tap to call, whether they’re open right now, what to have ready, and a notes box for the reference number. If they’re closed for the day, one tap moves it to the next day they’re open.',
+    'A must can be a form: a button to open it, what you need, and where you left off.',
+    'My meds on Fuel: one tap for Took it, a refill countdown, and calendar reminders for your daily dose and your refill.',
+    'A few hours after a dose, Fuel asks how it worked and what you noticed. It goes into the doctor summary.',
+    'Wear-off heads-up on Fuel and the Home tile, and how much caffeine will still be in you at bedtime.',
+    'Med guide: how each ADHD med sold in Canada works, how to take it, side effects, what changes it, missed doses, and when to get help.',
+  ] },
   { v: '5.2', date: 'Nov 30', items: [
     'Patch notes: tap the version next to the title on Home to see what changed in each version.',
     'After an update, Home shows "Updated to" with the new version once, with a link to what’s new.',

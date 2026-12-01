@@ -3,14 +3,14 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.2';
+const VERSION = '5.3';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
   drinks: [{ name: 'Coffee, brewed (1 cup)', mg: 96 }], caffeineHalfLifeHours: 5, caffeineLimit: 400, gaugeMax: 500, feltBelow: 87,
   sleepGoalHours: [7, 9], quickMoves: [{ type: 'Walk', minutes: 10 }], moveTypes: ['Walk', 'Workout', 'Stretch', 'Bike', 'Sport', 'Other'],
   currency: 'CAD', salesTax: 13, goalCategories: ['Needs', 'Tools', 'Fun'], gamePlatforms: ['PS3', 'Wii', 'Switch'],
-  backupEveryDays: 7, minRestMinutes: 15, planFrom: 18, reminderHour: 9,
+  backupEveryDays: 7, minRestMinutes: 15, planFrom: 18, reminderHour: 9, refillWarnDays: 7, bedtime: '23:00',
 };
 for (const k in CONFIG_DEFAULTS) if (CONFIG[k] === undefined || CONFIG[k] === null) CONFIG[k] = CONFIG_DEFAULTS[k];
 const KEY = 'nudge-local-v1';   // same key as version 1, so your data carries on
@@ -24,7 +24,7 @@ function fresh() {
     checkins: {},     // { 'YYYY-MM-DD': { mood, sleep, energy, meds, note, at } }
     rest: { on: false, since: null },
     rests: [],        // { start, end, manual }
-    fuel: { entries: [], usuals: [] },
+    fuel: { entries: [], usuals: [], meds: [] },   // meds: { id, item, dose, time, supply, pickup }
     health: { entries: [] },
     money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true },
     notes: { pattern: '' },
