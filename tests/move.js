@@ -1,4 +1,4 @@
-// Movement on Health: Start moving / Done times itself, then one tap for the type. Moves can be edited and deleted.
+// V5.8 Movement on Health: Start moving / Done times itself, then one tap for the type. Quick resets count down. Moves can be edited and deleted.
 const { chromium, devices } = require('playwright');
 const OUT = process.env.OUT || require('os').tmpdir();
 const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + x : ''));
@@ -79,6 +79,27 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   m = await moves();
   ok('form logs Bike 45 and closes', m.length === 5 && m[4].move === 'Bike' && m[4].minutes === 45 && !(await sheetOpen()));
   ok('nothing scrolls sideways at 360 px', await p.evaluate(() => document.documentElement.scrollWidth <= 360));
+
+  // Quick reset: one small move with a countdown
+  await p.evaluate(() => { UI.health.resetPick = 0; render(); });
+  ok('reset card shows a small move', (await p.textContent('.movecard.reset')).includes('Stand up and stretch · 2 min'));
+  await p.click('.movecard.reset .btn:has-text("Another")'); await p.waitForTimeout(100);
+  ok('Another picks a different one', (await p.textContent('.movecard.reset .resettext')).startsWith('Shake out your arms and legs'));
+  await p.click('.movecard.reset .btn:has-text("Go")'); await p.waitForTimeout(150);
+  ok('Go starts the countdown', (await p.textContent('.movecard.on .resettext')) === 'Shake out your arms and legs' && /^[01]:\d\d left$/.test(await p.textContent('.countdown')), await p.textContent('.countdown'));
+  await p.screenshot({ path: OUT + '/move-reset-on.png' });
+  await p.clock.runFor(65e3);
+  ok('at zero it says time’s up', (await p.textContent('.countdown')) === '0:00 Time’s up. Tap Done.', await p.textContent('.countdown'));
+  await p.click('.movecard .btn:has-text("Done")'); await p.waitForTimeout(150);
+  m = await moves();
+  const last = m[m.length - 1];
+  ok('a reset logs its type and name, no question after', m.length === 6 && last.reset === 'Shake out your arms and legs' && last.move === 'Other' && last.minutes === 1 && !(await p.textContent('.movecard')).includes('What was it'));
+  ok('reset count and list row', (await p.textContent('.movecard.reset .tag')) === '1 today' && (await p.locator('.tl.tap', { hasText: 'Shake out your arms and legs' }).count()) === 1);
+  ok('Send to Claude counts resets', (await p.evaluate(() => nudgeUpdate())).includes('1 quick reset'));
+  // Late at night, only gentle ones
+  await p.clock.setSystemTime(Date.parse('2026-12-01T23:30:00-05:00'));
+  ok('late at night only gentle resets', await p.evaluate(() => resetList().every(r => r.gentle) && resetList().length === 4));
+  await p.clock.setSystemTime(Date.parse('2026-12-01T15:40:00-05:00'));
   await openMove(p);
   await p.screenshot({ path: OUT + '/move-today.png', fullPage: true });
   await p.click('.movecard .btn:has-text("Start moving")'); await p.evaluate(() => { S.health.moving.since = Date.now() - 12 * 60e3; save(); render(); });
@@ -89,4 +110,4 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   console.log('errors: ' + (errs.length ? errs.join(' | ') : 'none'));
   await b.close();
 })().catch(e => { console.log(R.join('\n')); console.log('CRASH ' + e.stack); process.exit(1); });
-async function openMove(p) { await p.locator('.movecard').scrollIntoViewIfNeeded(); }
+async function openMove(p) { await p.locator('.movecard').first().scrollIntoViewIfNeeded(); }

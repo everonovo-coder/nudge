@@ -208,11 +208,13 @@ function resetNow() {
   if (HS.resetPick == null || HS.resetPick >= list.length) HS.resetPick = Math.floor(Math.random() * list.length);
   return list[HS.resetPick];
 }
+const clockLeft = ms => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ':' + pad(x % 60); };
 // The countdown on a running reset updates every second; at zero it buzzes once.
 setInterval(() => {
   const el = document.querySelector('[data-ends]'); if (!el) return;
   const left = Number(el.dataset.ends) - Date.now();
-  el.textContent = left > 0 ? Math.floor(left / 60000) + ':' + pad(Math.floor(left / 1000) % 60) + ' left' : 'Time’s up. Tap Done.';
+  el.textContent = clockLeft(left);
+  if (el.nextSibling) el.nextSibling.textContent = left > 0 ? ' left' : ' Time’s up. Tap Done.';
   if (left <= 0 && UI.health && UI.health.buzzed !== el.dataset.ends) { UI.health.buzzed = el.dataset.ends; buzz([60, 80, 60]); }
 }, 1000);
 function moveToday(k) {
@@ -225,7 +227,7 @@ function moveToday(k) {
     box = h('div', { class: 'card movecard on' },
       h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Quick reset' }), h('span', { class: 'tag ok', text: m.reset.minutes + ' min' })),
       h('p', { class: 'resettext', text: m.reset.text }),
-      h('p', { class: 'countdown', 'data-ends': String(ends), text: left > 0 ? Math.floor(left / 60000) + ':' + pad(Math.floor(left / 1000) % 60) + ' left' : 'Time’s up. Tap Done.' }),
+      h('p', { class: 'countdown' }, h('span', { 'data-ends': String(ends), text: clockLeft(left) }), h('small', { text: left > 0 ? ' left' : ' Time’s up. Tap Done.' })),
       h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); stopMove(); } }, 'Done'),
       cancel);
   } else if (m) {
