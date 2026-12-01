@@ -143,8 +143,9 @@ function bedTs(now = Date.now()) {
 function cupWords(mg) {
   const r = mg / 96;
   if (r < 0.15) return '';
-  if (r < 0.4) return ' (a third of a coffee)';
-  if (r < 0.65) return ' (half a coffee)';
+  if (r < 0.29) return ' (a quarter of a coffee)';
+  if (r < 0.42) return ' (a third of a coffee)';
+  if (r < 0.62) return ' (half a coffee)';
   if (r < 0.9) return ' (most of a coffee)';
   if (r < 1.25) return ' (a whole coffee)';
   return ' (' + Math.round(r * 2) / 2 + ' coffees)';

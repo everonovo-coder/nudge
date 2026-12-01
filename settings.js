@@ -33,7 +33,7 @@ const CONFIG = {
     { name: 'Pre-workout (1 scoop, check label)', mg: 200 },
   ],
   caffeineHalfLifeHours: 5,   // average; real half-life varies a lot between people
-  caffeineLimit: 400,         // mg a day, Health Canada's adult maximum (red tick on the gauge)
+  caffeineLimit: 400,         // mg a day, Health Canada's adult maximum (Had today on Fuel)
   gaugeMax: 500,              // top of the caffeine gauge
   feltBelow: 87,              // mg: about where a cup stops being felt
 

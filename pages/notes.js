@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.9.1', date: 'Dec 1', items: [
+    'Fuel: the 400 mg daily limit moved off the gauge. It counts what you drink in a day, while the gauge shows what’s in your body now, so it’s now Had today beside the gauge, like 195 of 400 mg. It turns red at the limit.',
+    'Under 87 mg is now called Felt until: about when your caffeine stops being felt.',
+    'Today’s peak keeps its time together on one line, and small amounts at bedtime say a quarter of a coffee when that’s closer than a third.',
+  ] },
   { v: '5.9', date: 'Dec 1', items: [
     'Balance: + Money in and − Money out sit in the top frame. Each opens Log money with In or Out already picked, and closes when you tap Add.',
     'Setting your balance with Adjust balance no longer resets In and Out. They now count every entry.',
@@ -110,9 +115,20 @@ PAGES.notes = {
   },
 };
 
-// After an update, Home shows a one-time line with the new version. Never on a first install.
+// Compares versions part by part, so 5.10 is newer than 5.9 and 5.9.1 is newer than 5.9.
+// Returns a positive number when a is newer, negative when b is newer, 0 when they match.
+function verCmp(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+// After an update, Home shows a one-time line with the new version. Never on a first install,
+// and not when the app is on an older version than the one last seen.
 function updatedNote() {
-  if (!S.seenVersion || S.seenVersion === VERSION) return null;
+  if (!S.seenVersion || verCmp(VERSION, S.seenVersion) <= 0) return null;
   return h('div', { class: 'card updated' },
     h('button', { class: 'un', type: 'button', onclick: () => go('notes') }, h('b', { text: 'Updated to V' + VERSION }), h('span', { text: 'See what’s new ›' })),
     h('button', { class: 'x', type: 'button', 'aria-label': 'Dismiss', onclick: () => { S.seenVersion = VERSION; commit(); } }, '×'));

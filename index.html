@@ -45,7 +45,7 @@
   --fg:#ebf2fc; --fg2:#c3cfdd; --muted:#8d99ab; --lab:#92b4da;
   --accent:#6aaeff; --accent-ink:#06101c; --accent-soft:rgba(106,174,255,.13); --accent-line:rgba(106,174,255,.35);
 }
-html[data-tab=fuel]{--bg:#170b04;--raise:#21150d;--raise2:#2a1b10;--field:#1a100a;--line:#382315;--line2:#4e321f;--fg:#fff4ea;--fg2:#efdccb;--muted:#bb9f8c;--lab:#e8bb93;--accent:#ff9a45;--accent-ink:#1c0e03;--accent-soft:rgba(255,154,69,.14);--accent-line:rgba(255,154,69,.38)}
+html[data-tab=fuel]{--bg:#170b04;--raise:#21150d;--raise2:#2a1b10;--field:#1a100a;--line:#382315;--line2:#4e321f;--fg:#fff4ea;--fg2:#efdccb;--muted:#bb9f8c;--lab:#e8bb93;--accent:#ff9a45;--accent-ink:#1c0e03;--accent-soft:rgba(255,154,69,.14);--accent-line:rgba(255,154,69,.38);--warn:#e5776a}
 html[data-tab=health]{--bg:#140709;--raise:#211218;--raise2:#2a171f;--field:#190d12;--line:#3a1f29;--line2:#522c3a;--fg:#fdeff3;--fg2:#ecd6dd;--muted:#c09ea8;--lab:#ebb8c6;--accent:#e391a7;--accent-ink:#1f0910;--accent-soft:rgba(227,145,167,.14);--accent-line:rgba(227,145,167,.38)}
 html[data-tab=balance]{--bg:#06120c;--raise:#102018;--raise2:#15281e;--field:#0b1912;--line:#1d3628;--line2:#2a4b39;--fg:#eaf6ef;--fg2:#cbe2d5;--muted:#96b9a7;--lab:#a9dcc0;--accent:#6fc79a;--accent-ink:#06170e;--accent-soft:rgba(111,199,154,.13);--accent-line:rgba(111,199,154,.36);--out:#f0b14a}
 html[data-tab=rest]{--bg:#0e0e11;--raise:#17171c;--raise2:#1d1d23;--field:#121216;--line:#26262e;--line2:#363642;--fg:#ececf1;--fg2:#c8c7d0;--muted:#8f8e9a;--lab:#b9b7c4;--accent:#a3a0ad;--accent-ink:#121216;--accent-soft:rgba(163,160,173,.1);--accent-line:rgba(163,160,173,.3)}
@@ -395,6 +395,8 @@ textarea.field{resize:vertical;line-height:1.4}
 .gauge .gn{font:600 32px var(--sans);fill:var(--fg)}
 .gauge .gu{font:500 13px var(--sans);fill:var(--muted)}
 .gauge .gs{font:12px var(--sans);fill:var(--muted)}
+.nowside .v.over{color:var(--warn)}
+.nw{white-space:nowrap}
 .nowside{display:flex;flex-direction:column;gap:12px}
 .medsnow{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line2)}
 .medsnow .medrow{border-top:0;padding-top:0}
@@ -454,18 +456,18 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.9"></script>
-<script src="core.js?v=5.9"></script>
-<script src="pages/home.js?v=5.9"></script>
-<script src="pages/stuck.js?v=5.9"></script>
-<script src="pages/rest.js?v=5.9"></script>
-<script src="pages/fuel.js?v=5.9"></script>
-<script src="pages/meds.js?v=5.9"></script>
-<script src="pages/health.js?v=5.9"></script>
-<script src="pages/balance.js?v=5.9"></script>
-<script src="pages/more.js?v=5.9"></script>
-<script src="pages/notes.js?v=5.9"></script>
-<script src="pages/claude.js?v=5.9"></script>
+<script src="settings.js?v=5.9.1"></script>
+<script src="core.js?v=5.9.1"></script>
+<script src="pages/home.js?v=5.9.1"></script>
+<script src="pages/stuck.js?v=5.9.1"></script>
+<script src="pages/rest.js?v=5.9.1"></script>
+<script src="pages/fuel.js?v=5.9.1"></script>
+<script src="pages/meds.js?v=5.9.1"></script>
+<script src="pages/health.js?v=5.9.1"></script>
+<script src="pages/balance.js?v=5.9.1"></script>
+<script src="pages/more.js?v=5.9.1"></script>
+<script src="pages/notes.js?v=5.9.1"></script>
+<script src="pages/claude.js?v=5.9.1"></script>
 <script>boot();</script>
 </body>
 </html>

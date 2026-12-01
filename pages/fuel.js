@@ -79,6 +79,8 @@ PAGES.fuel = {
 // Right now: the caffeine gauge beside what medication is active.
 function rightNow(k) {
   const now = Date.now(), mg = cafAt(now);
+  // all the caffeine logged today, against the daily limit (Health Canada's adult maximum)
+  const had = entriesOn(k).reduce((n, e) => n + (e.type === 'caffeine' && e.mg ? e.mg : 0), 0);
   let peak = 0, peakAt = null;
   // sample every 5 minutes up to now, and now itself, so a recent drink always counts
   const end = Math.min(now, dayStartTs(k) + 864e5), samples = [];
@@ -95,24 +97,26 @@ function rightNow(k) {
     h('div', { class: 'nowrow' },
       gauge(mg),
       h('div', { class: 'nowside' },
-        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Today’s peak' }), h('span', { class: 'v', text: peak >= 1 ? Math.round(peak) + ' mg · ' + time12(peakAt) : '–' })),
-        under && h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Under ' + CONFIG.feltBelow + ' mg' }), h('span', { class: 'v', text: '~' + time12(under) })))),
+        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Had today' }),
+          h('span', { class: 'v' + (had >= CONFIG.caffeineLimit ? ' over' : ''), text: Math.round(had) + ' of ' + CONFIG.caffeineLimit + ' mg' })),
+        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Today’s peak' }), h('span', { class: 'v' }, peak >= 1 ? [Math.round(peak) + ' mg ', h('span', { class: 'nw', text: 'at ' + time12(peakAt) })] : '–')),
+        // under feltBelow mg a cup has about stopped being felt
+        under && h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Felt until' }), h('span', { class: 'v', text: '~' + time12(under) })))),
     bedCafLine(now),
     h('div', { class: 'medsnow' },
       h('span', { class: 'k', text: 'Meds' }),
       meds.length ? meds.map(medRow) : h('p', { class: 'v', style: 'font-weight:600;color:var(--fg)', text: 'No meds active' })));
 }
-// Caffeine in the body now, 0 to gaugeMax mg, with the daily limit marked in red.
+// Caffeine in the body now, 0 to gaugeMax mg. The daily limit is about intake, not what's in the body,
+// so it sits beside the gauge as "Had today", not on it.
 function gauge(mg) {
-  const C = 70, R = 56, a0 = Math.PI * 0.75, span = Math.PI * 1.5, max = CONFIG.gaugeMax;
+  const C = 70, R = 56, W = 9, a0 = Math.PI * 0.75, span = Math.PI * 1.5, max = CONFIG.gaugeMax;
   const pt = (a, r) => [C + Math.cos(a) * r, C + Math.sin(a) * r];
   const arc = (from, to) => { const [x0, y0] = pt(from, R), [x1, y1] = pt(to, R); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${R} ${R} 0 ${to - from > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-  const f = clamp(mg / max, 0, 1), lim = a0 + span * (CONFIG.caffeineLimit / max);
-  const [l0x, l0y] = pt(lim, R - 9), [l1x, l1y] = pt(lim, R + 9);
+  const f = clamp(mg / max, 0, 1);
   return sv('svg', { class: 'gauge', viewBox: '0 0 140 132', role: 'img', 'aria-label': Math.round(mg) + ' mg caffeine in your body now, on a 0 to ' + max + ' mg scale' },
-    sv('path', { d: arc(a0, a0 + span), fill: 'none', stroke: 'var(--line2)', 'stroke-width': 9, 'stroke-linecap': 'round' }),
-    f > 0.004 && sv('path', { d: arc(a0, a0 + span * f), fill: 'none', stroke: mg < CONFIG.feltBelow ? 'var(--warn)' : '#8fb8a6', 'stroke-width': 9, 'stroke-linecap': 'round' }),
-    sv('line', { x1: l0x, y1: l0y, x2: l1x, y2: l1y, stroke: 'var(--warn)', 'stroke-width': 3, 'stroke-linecap': 'round' }),
+    sv('path', { d: arc(a0, a0 + span), fill: 'none', stroke: 'var(--line2)', 'stroke-width': W, 'stroke-linecap': 'round' }),
+    f > 0.004 && sv('path', { d: arc(a0, a0 + span * f), fill: 'none', stroke: mg < CONFIG.feltBelow ? 'var(--warn)' : '#8fb8a6', 'stroke-width': W, 'stroke-linecap': 'round' }),
     sv('text', { x: C, y: C + 6, 'text-anchor': 'middle', class: 'gn', 'data-count': String(Math.round(mg)), 'data-fmt': 'mg', text: String(Math.round(mg)) }),
     sv('text', { x: C, y: C + 26, 'text-anchor': 'middle', class: 'gu', text: 'mg now' }),
     sv('text', { x: pt(a0, R)[0], y: 128, 'text-anchor': 'middle', class: 'gs', text: '0' }),
