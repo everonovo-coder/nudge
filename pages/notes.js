@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.7', date: 'Dec 1', items: [
+    'Balance: tap an entry to change its amount, date, In or Out, stream, tag or note, or to delete it.',
+    'Tags: pick one when you log money (Food, Bills, Transport, Games, or a new one of your own). A sold game can have one too.',
+    'By tag, under Over time: what you spent or earned with each tag in the last 30 days, 12 months or all time, biggest first.',
+  ] },
   { v: '5.6', date: 'Dec 1', items: [
     'Balance: Over time, under Goals. A line shows Spendable each day, with a dashed line for what all your goals cost. Columns show money in and out each week, or each month once there’s more than 16 weeks of it.',
     'Tap a week (or month) to see what came in, what went out, and Spendable at the end of it.',
