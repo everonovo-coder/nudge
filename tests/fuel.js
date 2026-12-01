@@ -81,6 +81,73 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await at('2026-12-02T08:00:00', []);
   ok('nothing logged: no curve, no +1 drink', await p.locator('.cafsvg').count() === 0 && await p.locator('.nowfoot .more').count() === 0 && (await card()).includes('No meds active'));
 
+  /* Editing logs and usuals */
+  await p.clock.setFixedTime(new Date(ET('2026-12-01T10:20:00')));
+  await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload();
+  await p.evaluate(() => {
+    const t = h => new Date('2026-12-01T' + h + ':00-05:00').getTime();
+    S.fuel.usuals.push({ id: 'u1', type: 'caffeine', item: 'Test brew', mg: 100, dose: null, amount: '' });
+    S.fuel.entries.push({ id: 'e1', type: 'caffeine', item: 'Test brew', mg: 100, at: t('07:40') },
+      { id: 'e2', type: 'medication', item: 'Concerta (methylphenidate)', dose: 18, at: t('08:00') },
+      { id: 'e3', type: 'other', item: 'Water', amount: '1 glass', at: t('09:00') });
+    commit(); go('fuel');
+  });
+  await p.waitForTimeout(300);
+  const fe = () => p.evaluate(() => S.fuel.entries.map(e => ({ id: e.id, item: e.item, mg: e.mg, dose: e.dose, amount: e.amount, at: e.at })));
+  const row = name => p.locator('.card.list-card .tl.tap', { hasText: name });
+  ok('Today rows are tappable, no × or time button', await row('Test brew').count() === 1 && await p.locator('.card.list-card .x').count() === 0 && await p.locator('.card.list-card button.t').count() === 0);
+  await row('Test brew').click(); await p.waitForTimeout(200);
+  ok('drink sheet: name, mg, time, change-my-usual box', (await p.inputValue('[data-keep="fe-item"]')) === 'Test brew' && (await p.inputValue('[data-keep="fe-mg"]')) === '100' && (await p.inputValue('[data-keep="fe-time"]')) === '07:40' && await p.locator('[data-keep="fe-usual"]').count() === 1);
+  await p.fill('[data-keep="fe-mg"]', '');
+  await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(150);
+  ok('empty mg is refused', (await p.textContent('#toast')).includes('Set the mg first') && await p.locator('.sheet').count() === 1);
+  await p.fill('[data-keep="fe-mg"]', '180'); await p.fill('[data-keep="fe-time"]', '07:10'); await p.check('[data-keep="fe-usual"]');
+  await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  let es = await fe(), us = await p.evaluate(() => S.fuel.usuals[0]);
+  ok('drink saved: mg, time, and the usual too', es[0].mg === 180 && es[0].at === ET('2026-12-01T07:10:00') && us.mg === 180, JSON.stringify([es[0], us]));
+  ok('gauge and Today follow the edit', (await p.textContent('.daytot b')) === '180');
+  await p.click('#toast button'); await p.waitForTimeout(200);
+  es = await fe(); us = await p.evaluate(() => S.fuel.usuals[0]);
+  ok('Undo puts both back', es[0].mg === 100 && es[0].at === ET('2026-12-01T07:40:00') && us.mg === 100);
+  // without the box, the usual stays
+  await row('Test brew').click(); await p.waitForTimeout(200);
+  await p.fill('[data-keep="fe-mg"]', '150'); await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  ok('without the box only the entry changes', (await fe())[0].mg === 150 && (await p.evaluate(() => S.fuel.usuals[0].mg)) === 100);
+  // med dose
+  await row('Concerta').click(); await p.waitForTimeout(200);
+  ok('med sheet: med picker and dose', (await p.inputValue('[data-keep="fe-item"]')) === 'Concerta (methylphenidate)' && (await p.inputValue('[data-keep="fe-mg"]')) === '18');
+  await p.fill('[data-keep="fe-mg"]', '27'); await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  ok('med dose saved', (await fe())[1].dose === 27);
+  // other: amount
+  await row('Water').click(); await p.waitForTimeout(200);
+  await p.fill('[data-keep="fe-amt"]', '2 glasses'); await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  ok('other: amount saved', (await fe())[2].amount === '2 glasses');
+  // delete with Undo
+  await row('Water').click(); await p.waitForTimeout(200);
+  await p.click('.sheet .btn:has-text("Delete")'); await p.waitForTimeout(300);
+  ok('Delete removes it', (await fe()).length === 2 && await row('Water').count() === 0);
+  await p.click('#toast button'); await p.waitForTimeout(200);
+  ok('Undo brings it back in place', (await fe()).map(e => e.id).join() === 'e1,e2,e3');
+  // usuals: Edit, then tap one to change it
+  await p.click('.qhead button:has-text("Edit")');
+  ok('Edit mode says tap to change', (await p.textContent('.qhead .k')) === 'Tap one to change it');
+  await p.locator('.chip.edit', { hasText: 'Test brew' }).click(); await p.waitForTimeout(200);
+  ok('usual sheet opens with its mg', (await p.inputValue('[data-keep="fu-mg"]')) === '100');
+  await p.fill('[data-keep="fu-mg"]', '190'); await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  ok('usual mg saved, past entries unchanged', (await p.evaluate(() => S.fuel.usuals[0].mg)) === 190 && (await fe())[0].mg === 150);
+  await p.locator('.chip.edit', { hasText: 'Test brew' }).click(); await p.waitForTimeout(200);
+  await p.click('.sheet .btn:has-text("Remove")'); await p.waitForTimeout(300);
+  ok('Remove takes the usual away', (await p.evaluate(() => S.fuel.usuals.length)) === 0);
+  await p.click('#toast button'); await p.waitForTimeout(200);
+  ok('Undo brings the usual back', (await p.evaluate(() => S.fuel.usuals.length)) === 1);
+  await p.click('.qhead button:has-text("Done")');
+  await p.locator('.chip.acc', { hasText: 'Test brew' }).click(); await p.waitForTimeout(200);
+  ok('one tap now logs the new amount', (await fe()).slice(-1)[0].mg === 190);
+  await row('Concerta').click(); await p.waitForTimeout(200);
+  await p.locator('.sheet').screenshot({ path: OUT + '/fuel-edit-med.png' });
+  await p.locator('.sheet .x').click(); await p.waitForTimeout(200);
+  ok('nothing scrolls sideways with a sheet', await p.evaluate(() => document.documentElement.scrollWidth) <= 360);
+
   console.log(R.join('\n'));
   console.log('errors: ' + (errs.length ? errs.join(' | ') : 'none'));
   await b.close();

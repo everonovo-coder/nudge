@@ -121,12 +121,12 @@ const txt = (p, s) => p.textContent(s);
   ok('recent chips list other recent items', (await p.locator('.chip', { hasText: 'Concerta' }).count()) >= 1);
   ok('caffeine curve shown once there is caffeine', (await p.locator('.cafsvg').count()) === 1);
   // edit a time from Today's list
-  await p.locator('.card.list-card .tl', { hasText: 'Concerta' }).locator('button.t').click();
-  const ti = p.locator('.card.list-card input[type=time]');
+  await p.locator('.card.list-card .tl.tap', { hasText: 'Concerta' }).click();
   const threeAgo = await p.evaluate(() => { const d = new Date(Date.now() - 3 * 3600e3); return pad(d.getHours()) + ':' + pad(d.getMinutes()); });
-  await ti.fill(threeAgo); await p.waitForTimeout(100);
+  await p.fill('[data-keep="fe-time"]', threeAgo);
+  await p.click('.sheet .btn.primary:has-text("Save")'); await sheetGone(p);
   s = await st(p);
-  ok('tap a time to change it', s.fuel.entries.some(e => Math.abs(e.at - (Date.now() - 3 * 3600e3)) < 120e3));
+  ok('tap an entry to change its time', s.fuel.entries.some(e => Math.abs(e.at - (Date.now() - 3 * 3600e3)) < 120e3));
   await p.locator('svg.chart').first().scrollIntoViewIfNeeded();
   const box = await p.locator('svg.chart').first().boundingBox();
   await p.mouse.click(box.x + box.width * 0.5, box.y + 40);

@@ -58,7 +58,7 @@ PAGES.fuel = {
   theme: 'fuel',
   render() {
     const k = today();
-    UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', at: '', editUsual: false, editT: null, day: 0, range: 14 };
+    UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', at: '', editUsual: false, day: 0, range: 14 };
     const n = entriesOn(k).length, hasMeds = myMeds().length > 0;
     const mine = sec('fuel-meds', 'My meds', myMedsBlock, { fold: false });
     return [
@@ -207,10 +207,10 @@ function logTime() { const F = UI.fuel; return F.at ? pickedTime(F.at) : Date.no
 function logBlock() {
   const F = UI.fuel, usuals = S.fuel.usuals;
   const chipFor = (u, isUsual) => chip(shortName(u.item), e => {
-    if (isUsual && F.editUsual) { S.fuel.usuals = usuals.filter(x => x !== u); commit(); return; }
+    if (isUsual && F.editUsual) { editUsual(u); return; }
     pop(e.currentTarget);
     logEntry({ type: u.type, item: u.item, mg: u.mg || null, dose: u.dose || null, amount: u.amount || '', at: logTime() });
-  }, { dot: dotOf(u), sub: detailOf(u), cls: isUsual ? (F.editUsual ? 'edit' : 'acc') : null, aria: (isUsual && F.editUsual ? 'Remove ' : 'Log ') + u.item });
+  }, { dot: dotOf(u), sub: detailOf(u), cls: isUsual ? (F.editUsual ? 'edit' : 'acc') : null, aria: (isUsual && F.editUsual ? 'Change ' : 'Log ') + u.item });
   // recent: the last 8 different things logged that aren't already a usual
   const seen = new Set(usuals.map(u => u.type + '|' + u.item + '|' + detailOf(u))), recent = [];
   S.fuel.entries.slice().sort((a, b) => b.at - a.at).forEach(e => {
@@ -226,7 +226,7 @@ function logBlock() {
   return h('div', { class: 'blk' },
     atRow,
     usuals.length > 0 && [
-      h('div', { class: 'qhead' }, h('span', { class: 'k', text: F.editUsual ? 'Tap one to remove it' : 'My usual · tap to log' }),
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: F.editUsual ? 'Tap one to change it' : 'My usual · tap to log' }),
         h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0', onclick: () => { F.editUsual = !F.editUsual; render(); } }, F.editUsual ? 'Done' : 'Edit')),
       h('div', { class: 'chips' }, usuals.map(u => chipFor(u, true)))],
     recent.length > 0 && [h('span', { class: 'k', text: 'Recent · tap to log' }), h('div', { class: 'chips' }, recent.map(e => chipFor(e, false)))],
@@ -293,25 +293,81 @@ function submitFuel() {
   logEntry(e);
 }
 
-// Today's entries. Tap a time to change it; × removes.
+// Today's entries. Tap one to change it or delete it.
 function fuelTodayList(k) {
-  const F = UI.fuel, list = entriesOn(k).slice().reverse();
+  const list = entriesOn(k).slice().reverse();
   if (!list.length) return empty('Nothing yet.');
-  return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e => {
-    const editing = F.editT === e.id;
-    const tcell = editing
-      ? (() => { const t = field({ type: 'time', value: pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()), 'aria-label': 'Time', style: 'width:120px;min-height:40px;padding:6px 8px' });
-          t.addEventListener('change', () => { if (t.value) { e.at = atOnDay(dayKey(e.at), t.value); if (e.at > Date.now() + 5 * 60e3) e.at -= 864e5; } F.editT = null; commit(); });
-          setTimeout(() => t.focus(), 0); return t; })()
-      : h('button', { class: 't', type: 'button', style: 'border:0;background:none;padding:0;text-align:left;text-decoration:underline dotted;text-underline-offset:3px', onclick: () => { F.editT = e.id; render(); } }, time12(e.at));
-    return h('div', { class: 'tl' }, tcell,
+  return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e =>
+    h('div', { class: 'tl tap', role: 'button', tabindex: '0', 'aria-label': 'Change ' + shortName(e.item) + ', ' + time12(e.at), onclick: () => editFuel(e) },
+      h('span', { class: 't', text: time12(e.at) }),
       h('span', { class: 'w' }, h('i', { class: 'dot', style: 'background:' + dotOf(e) }), shortName(e.item)),
-      h('span', { class: 'd', text: detailOf(e) }),
-      h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: () => {
-        S.fuel.entries = S.fuel.entries.filter(x => x !== e); commit();
-        toast('Removed.', () => { S.fuel.entries.push(e); commit(); });
-      } }, '×'));
-  })));
+      h('span', { class: 'd', text: detailOf(e) })))));
+}
+const numOrNull = v => { const n = parseFloat(v); return isFinite(n) && n >= 0 ? n : null; };
+const sameUsual = e => S.fuel.usuals.find(u => u.type === e.type && u.item === e.item);
+// The fields that say what something is and how much: the name (or med), then mg, dose or amount.
+function whatFields(x, key) {
+  const name = x.type === 'medication'
+    ? selectField({ 'data-keep': key + '-item', 'aria-label': 'Medication' }, (MEDINFO[x.item] ? [] : [x.item]).concat(Object.keys(MEDINFO)), x.item)
+    : field({ 'data-keep': key + '-item', value: x.item, maxlength: 60, 'aria-label': 'What it was' });
+  const amt = x.type === 'caffeine' ? field({ 'data-keep': key + '-mg', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: x.mg != null ? x.mg : '', 'aria-label': 'Caffeine in mg' })
+    : x.type === 'medication' ? field({ 'data-keep': key + '-mg', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: x.dose != null ? x.dose : '', placeholder: 'optional', 'aria-label': 'Dose in mg' })
+    : field({ 'data-keep': key + '-amt', value: x.amount || '', maxlength: 40, placeholder: 'optional', 'aria-label': 'Amount' });
+  const rows = [h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: x.type === 'medication' ? 'Med' : 'What' }), name),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: x.type === 'caffeine' ? 'Caffeine mg' : x.type === 'medication' ? 'Dose mg' : 'Amount' }), amt)];
+  // reads the fields back into { item, mg, dose, amount }, or null with a toast if something is missing
+  const read = () => {
+    const item = name.value.trim();
+    if (!item) { toast('Say what it was first.'); return null; }
+    if (x.type === 'caffeine') { const mg = numOrNull(amt.value); if (mg == null) { toast('Set the mg first.'); return null; } return { item, mg }; }
+    if (x.type === 'medication') { const d = numOrNull(amt.value); return { item, dose: d > 0 ? d : null }; }
+    return { item, amount: amt.value.trim() };
+  };
+  return { rows, read };
+}
+// Tap a logged drink, dose or other entry to change what it was, how much and when, or delete it.
+function editFuel(e) {
+  formSheet('fuel-edit', 'Change entry', () => {
+    const w = whatFields(e, 'fe'), u = sameUsual(e);
+    const at = field({ 'data-keep': 'fe-time', type: 'time', value: pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()), 'aria-label': 'Time' });
+    const also = u && e.type !== 'other' && e.type !== 'supplement' ? h('input', { type: 'checkbox', 'data-keep': 'fe-usual' }) : null;
+    return h('div', { class: 'form fe' },
+      w.rows,
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Time' }), at),
+      also && h('label', { class: 'check' }, also, 'Change my usual too'),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+        const v = w.read(); if (!v) return;
+        const was = Object.assign({}, e), uWas = u && Object.assign({}, u);
+        Object.assign(e, v);
+        if (at.value) { e.at = atOnDay(dayKey(e.at), at.value); if (e.at > Date.now() + 5 * 60e3) e.at -= 864e5; }
+        if (also && also.checked) Object.assign(u, v);
+        commit(); closeSheet();
+        toast('Saved.', () => { for (const k in e) delete e[k]; Object.assign(e, was); if (uWas) Object.assign(u, uWas); commit(); });
+      } }, 'Save'),
+      h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+        const i = S.fuel.entries.indexOf(e); S.fuel.entries.splice(i, 1); commit(); closeSheet();
+        toast('Deleted.', () => { S.fuel.entries.splice(i, 0, e); commit(); });
+      } }, 'Delete'));
+  });
+}
+// In Edit mode, tap a usual to change its name or amount, or remove it.
+function editUsual(u) {
+  formSheet('fuel-usual', 'Change usual', () => {
+    const w = whatFields(u, 'fu');
+    return h('div', { class: 'form fe' },
+      w.rows,
+      h('p', { class: 'small', text: 'Changes what one tap logs from now on. Past entries stay as they were.' }),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+        const v = w.read(); if (!v) return;
+        const was = Object.assign({}, u);
+        Object.assign(u, v); commit(); closeSheet();
+        toast('Saved.', () => { Object.assign(u, was); commit(); });
+      } }, 'Save'),
+      h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+        const i = S.fuel.usuals.indexOf(u); S.fuel.usuals.splice(i, 1); commit(); closeSheet();
+        toast('Removed.', () => { S.fuel.usuals.splice(i, 0, u); commit(); });
+      } }, 'Remove'));
+  });
 }
 /* ── Timeline ─────────────────────────────────────────────── */
 function timelineBlock() {
