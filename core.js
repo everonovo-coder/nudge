@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.0';
+const VERSION = '5.1';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -32,6 +32,15 @@ function fresh() {
   };
 }
 
+// XP only comes from musts. Carried-over XP keeps just the must points
+// (check-in and Lock In points from the old Nudge don't count any more).
+function mustsOnlyXp(s) {
+  if (!Array.isArray(s.xpHistory) || s.xpMustsOnly) return false;
+  s.xpHistory = s.xpHistory.map(d => { const m = /Must\s+(\d+)/i.exec(d.note || ''); return { label: d.label, note: 'Must', xp: m ? Number(m[1]) : 0 }; }).filter(d => d.xp > 0);
+  s.xpCarry = s.xpHistory.reduce((a, d) => a + d.xp, 0);
+  s.xpMustsOnly = true;
+  return true;
+}
 // Brings older saved data up to date. Nothing is thrown away.
 function upgrade(s) {
   if (s.v === 1) {
@@ -49,6 +58,7 @@ function upgrade(s) {
   const base = fresh();
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
   for (const k of ['fuel', 'health', 'money', 'notes', 'rest']) s[k] = Object.assign({}, base[k], s[k]);
+  if (mustsOnlyXp(s)) UPGRADED = true;
   // Home has Today and Coming up; the old Later list becomes Coming up.
   s.items.forEach(i => { if (i.list === 'later') { i.list = 'coming'; i.value = i.value || (i.week ? 'this week' : ''); } });
   return s;
@@ -527,16 +537,17 @@ function applyAdd(pack) {
     S.items.push({ id: uid(), text: it.text, value: it.value || '', list: it.list === 'coming' ? 'coming' : 'today', doneAt: done, undated: it.done === true || undefined, created: Date.now() });
     n++;
   });
-  if (pack.xp && pack.xp.carry) { S.xpCarry = (S.xpCarry || 0) + pack.xp.carry; S.xpHistory = (S.xpHistory || []).concat(pack.xp.days || []); }
+  if (pack.xp && pack.xp.carry) { S.xpCarry = (S.xpCarry || 0) + pack.xp.carry; S.xpHistory = (S.xpHistory || []).concat(pack.xp.days || []); S.xpMustsOnly = false; mustsOnlyXp(S); }
   S.imports.push(pack.id);
-  commit(); toast('Added ' + n + (n === 1 ? ' thing' : ' things') + (pack.xp && pack.xp.carry ? ' and ' + pack.xp.carry + ' XP' : '') + '.');
+  commit(); toast('Added ' + n + (n === 1 ? ' thing' : ' things') + (pack.xp && pack.xp.carry ? ' and your old must XP' : '') + '.');
 }
 function offerAdd(pack) {
   if (!pack) { toast('That link didn\u2019t work. Copy the whole link and try again.'); return; }
   const lines = [];
   if (pack.must) lines.push(['Must', pack.must.text + (pack.must.why ? ' \u00b7 ' + pack.must.why : '')]);
   (pack.items || []).forEach(it => lines.push([it.done ? 'Done' : it.list === 'coming' ? 'Coming up' : 'Today', it.text + (it.value ? ' \u00b7 ' + it.value : '')]));
-  if (pack.xp && pack.xp.carry) lines.push(['Level', '+' + pack.xp.carry + ' XP carried over']);
+  const mustXp = pack.xp ? (pack.xp.days || []).reduce((n, d) => { const m = /Must\s+(\d+)/i.exec(d.note || ''); return n + (m ? Number(m[1]) : 0); }, 0) : 0;
+  if (mustXp > 0) lines.push(['Level', '+' + mustXp + ' XP from old musts']);
   formSheet('add', pack.title || 'Add to Nudge', () => h('div', { class: 'form' },
     h('p', { class: 'hint', text: 'This adds to what\u2019s already here. Nothing is replaced.' }),
     h('div', { class: 'card list-card' }, h('div', { class: 'list' }, lines.map(([k, t]) => logRow(k, t, '')))),

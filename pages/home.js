@@ -358,7 +358,7 @@ PAGES.status = {
       sec('st-xp', 'Where the XP came from', () => h('div', { class: 'blk' },
         h('p', { class: 'note', text: CONFIG.xpPerMust + ' XP each day you tap Mark done on the must, once a day. You started with ' + CONFIG.startXp + ' XP. XP only goes up.' }),
         S.xpCarry > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
-          logRow('Before', 'Carried over from your old Nudge', '+' + S.xpCarry),
+          logRow('Before', 'Musts done in your old Nudge', '+' + S.xpCarry),
           (S.xpHistory || []).map(d => logRow(d.label, d.note, '+' + d.xp)))),
         x.done.length > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
           x.done.slice(0, 30).map(m => logRow(shortDay(m.day), m.text, '+' + CONFIG.xpPerMust))))), { right: x.xp + ' XP' }),
