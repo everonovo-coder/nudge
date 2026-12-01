@@ -28,7 +28,7 @@ const link = pack => BASE + '#add=' + Buffer.from(JSON.stringify(pack)).toString
   });
   await p.click('.foot button:has-text("Send to Claude")'); await p.waitForTimeout(300);
   const up = await txt('.sheet .sumtext');
-  const want = ['Nudge update · Mon Nov 30, 3:00 pm (V5.9)',
+  const want = ['Nudge update · Mon Nov 30, 3:00 pm (V5.9.1)',
     'Must today: Call the clinic ($50/mo) · call 1-800-555-0123, open 9:00 am to 5:00 pm on weekdays · notes: Ref 4471 / Call back Thu — not done yet',
     'Tomorrow’s must: Send the form', 'Today (1): Laundry', 'Coming up (1): Dentist (Wed Dec 2)', 'Done, last 7 days (1): Groceries',
     'Rest: off', 'Last night: 8h, 11:00 pm to 7:00 am',

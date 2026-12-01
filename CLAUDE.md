@@ -26,6 +26,12 @@ Nudge is a personal ADHD app: a phone web app (PWA) in plain JavaScript, with no
 
 ## Releasing a version
 
+Version numbers (pick the number yourself; the owner shouldn't have to):
+
+- A bug fix or small tweak bumps the last part: 5.9 to 5.9.1, then 5.9.2.
+- A new feature or a rework bumps the middle part and drops the last: 5.9.2 to 5.10, then 5.11. A big redesign bumps the first: 6.0.
+- Versions never go backwards. They compare part by part (`verCmp` in `pages/notes.js`), so 5.10 is newer than 5.9.
+
 1. Bump `VERSION` in `core.js`, every `?v=` in `index.html`, and `CACHE` and `V` in `sw.js` to the same number. A new file goes in both `index.html` and the `FILES` list in `sw.js`.
 2. Add an entry at the top of `NOTES` in `pages/notes.js`, dated in the owner's local time (Eastern). Home shows "Updated to" once after each release.
 3. New saved fields go in `fresh()`, and `upgrade()` must handle data that doesn't have them.
