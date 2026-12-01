@@ -5,6 +5,12 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.12.1', date: 'Dec 1', items: [
+    'Fuel: a time you pick with At is for one log only. The next drink or Took it is logged now again, and Fuel always opens on now.',
+    'Health: a rest in the afternoon or evening stays a rest and isn’t counted as last night. A night needs part of it between midnight and 10 am.',
+    'A night you woke up in counts in full: rests under an hour apart are one night, and it says when you were up. Edit or delete it as one night.',
+    'The must: Opens and Closes each have their own line, so the times aren’t cut off on a narrow phone.',
+  ] },
   { v: '5.12', date: 'Dec 1', items: [
     'Fuel: your meds lead Right now, with Took it, how far through today’s dose you are, and the refill countdown. Caffeine comes after, smaller.',
     'Caffeine is labelled: mg in body on the gauge, Caffeine today on the bar.',

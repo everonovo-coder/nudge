@@ -58,6 +58,8 @@ const dotOf = e => (e.type === 'caffeine' ? COL.curve : e.type === 'medication' 
 
 PAGES.fuel = {
   theme: 'fuel',
+  // Opening Fuel starts At from now, so a time picked earlier can't slip into a later log.
+  open() { if (UI.fuel) UI.fuel.at = ''; },
   render() {
     const k = today();
     UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', at: '', editUsual: false, day: 0, range: 14 };
@@ -140,6 +142,8 @@ function gauge(mg) {
 function logEntry(e, quiet) {
   const entry = Object.assign({ id: uid() }, e);
   S.fuel.entries.push(entry);
+  // A time picked with At is for this one log; the next one starts from now again.
+  if (UI.fuel) UI.fuel.at = '';
   commit();
   buzz(15);
   if (!quiet) toast(shortName(entry.item) + ' · ' + time12(entry.at), () => { S.fuel.entries = S.fuel.entries.filter(x => x !== entry); commit(); });

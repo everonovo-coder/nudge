@@ -115,7 +115,7 @@ const txt = (p, s) => p.textContent(s);
   s = await st(p);
   ok('logged at the chosen time', Math.abs(s.fuel.entries[1].at - (Date.now() - 2 * 3600e3)) < 120e3 && s.fuel.entries[1].dose === 18);
   ok('med shows in Right now with its state and meter', /Concerta 18 mg/.test(await txt(p, '.hud .mymeds')) && /Taken .* · active to ~/.test(await txt(p, '.hud .mymeds .mmt')) && (await p.locator('.hud .mymeds .bar').count()) === 1);
-  await p.click('button:has-text("Back to now")');
+  ok('after logging, At is back to now', (await p.locator('button:has-text("Back to now")').count()) === 0);
   await p.locator('.chip.acc', { hasText: 'Coffee' }).click();
   ok('usual chip logs', (await st(p)).fuel.entries.length === 3);
   ok('recent chips list other recent items', (await p.locator('.chip', { hasText: 'Concerta' }).count()) >= 1);

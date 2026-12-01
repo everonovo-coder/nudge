@@ -31,7 +31,7 @@ function nudgeUpdate() {
   L.push('');
   L.push('Rest: ' + (S.rest.on ? 'on since ' + shortDay(dayKey(S.rest.since)).toLowerCase() + ' ' + time12(S.rest.since) : 'off'));
   const n = lastNight();
-  L.push('Last night: ' + (n.ms ? dur(n.ms) + ', ' + time12(n.start) + ' to ' + time12(n.end) : 'not logged'));
+  L.push('Last night: ' + (n.ms ? dur(n.ms) + ', ' + time12(n.start) + ' to ' + time12(n.end) + awake(n).replace(/ · /g, ', ') : 'not logged'));
   const ns = recentNights(7).filter(x => x.ms);
   if (ns.length >= 2) L.push('Sleep, last 7 nights: ' + ns.length + ' logged, average ' + dur(sum(ns, x => x.ms) / ns.length));
   const mv = healthOn(k).filter(e => e.kind === 'move');

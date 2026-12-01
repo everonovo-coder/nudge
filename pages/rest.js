@@ -1,7 +1,7 @@
 'use strict';
 /* =====================================================================
    REST: one big button in a dial. Rest pauses nothing.
-   A rest of 90 minutes or more becomes a night in Health.
+   A rest of 90 minutes or more in the night hours becomes a night in Health.
    ===================================================================== */
 function restDial(on) {
   const C = 120, R = 108, ticks = [];
@@ -33,7 +33,7 @@ PAGES.rest = {
         // From your rules: if Rest has been on for more than a day, say so once.
         on && Date.now() - since > 24 * 3600e3 && h('p', { class: 'note', style: 'text-align:center', text: 'Rest has been on since ' + dayLabel(dayKey(since)) + ', ' + time12(since) + '. If you forgot it, tap I’m back.' }),
         !on && last && h('p', { class: 'small', style: 'text-align:center', text: 'Last rest: ' + time12(last.start) + ' → ' + time12(last.end) + ' · ' + dur(last.end - last.start) })),
-      sec('rest-how', 'How it works', () => h('p', { class: 'note', text: 'Tap Rest when you go to rest, and I’m back when you’re up. A rest of 90 minutes or more becomes a night in Health. Rest doesn’t pause anything, and only this button turns it off.' })),
+      sec('rest-how', 'How it works', () => h('p', { class: 'note', text: 'Tap Rest when you go to rest, and I’m back when you’re up. A rest of 90 minutes or more with part of it between midnight and 10 am becomes a night in Health; rests under an hour apart count as one. Afternoon and evening rests stay rests. Rest doesn’t pause anything, and only this button turns it off.' })),
     ];
   },
 };

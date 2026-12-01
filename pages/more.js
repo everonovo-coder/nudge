@@ -9,7 +9,7 @@ PAGES.backup = {
     const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] }));
     const standalone = matchMedia('(display-mode: standalone)').matches;
     const counts = [
-      S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', S.rests.length + ' nights',
+      S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', nightSleeps().length + ' nights',
       S.health.entries.filter(e => e.kind === 'move').length + ' moves', S.money.entries.length + ' money entries', S.money.games.length + ' games',
     ];
     return [

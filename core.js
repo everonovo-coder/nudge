@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.12';
+const VERSION = '5.12.1';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -335,7 +335,7 @@ function toast(msg, undo) {
    REST
    ===================================================================== */
 function restOn() { S.rest = { on: true, since: Date.now() }; buzz(15); commit(); }
-// Ending a rest of 90 minutes or more logs it as a night in Health.
+// Ending a rest of 15 minutes or more logs it; Health counts it as a night when it's 90 minutes or more in the night hours.
 function restOff() {
   const r = S.rest, end = Date.now();
   S.rest = { on: false, since: null };
@@ -415,6 +415,7 @@ function go(page) {
 function show(page) {
   UI.page = PAGES[page] ? page : 'home';
   UI.openItem = null; UI.editMust = false; UI.animate = true;
+  if (PAGES[UI.page].open) PAGES[UI.page].open();
   render(); toTop();
 }
 function goBack() { if (history.state && history.state.page) history.back(); else show('home'); }
