@@ -135,7 +135,7 @@ function rateCard(k) {
 // Your usual bedtime from the Rest button, or settings until there's enough sleep logged.
 function bedTs(now = Date.now()) {
   let mins = null;
-  try { mins = usualBed(nights(14)); } catch (e) {}
+  try { mins = usualBed(recentNights(14)); } catch (e) {}
   if (mins == null) { const [a, b] = CONFIG.bedtime.split(':').map(Number); mins = a * 60 + b; if (mins < 12 * 60) mins += 24 * 60; }
   const d = fromKey(dayKey(now)); d.setHours(0, 0, 0, 0);
   return d.getTime() + Number(mins) * 60e3;

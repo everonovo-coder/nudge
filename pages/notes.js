@@ -5,6 +5,10 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.5', date: 'Dec 1', items: [
+    'Health: each night now sits under the day you went to bed, so 11 pm Monday to 7 am Tuesday is Monday night. A bedtime after midnight still counts as the night before.',
+    'Tap a bar on the sleep chart, then Edit this night to change its date or times, or delete it. Empty nights have Add this night.',
+  ] },
   { v: '5.4', date: 'Dec 1', items: [
     'Send to Claude (bottom of Home, and on Backup): copies a short update for your ADHD project with your must, lists, sleep, meds and caffeine. Money stays out. Save your project link once and one tap copies it and opens the project.',
     'Add links from the project can now bring a call or form must with its number, hours and checklist, dated Coming up items, and your meds for My meds.',
