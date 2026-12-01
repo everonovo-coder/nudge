@@ -5,6 +5,14 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.14', date: 'Dec 1', items: [
+    'Same look, more life. Pages slide in from the right when you open them and from the left when you go back.',
+    'Ticking an item off fills the circle, strikes it through and folds it away into Done.',
+    'After Mark done, the XP bar fills up from where it was.',
+    'The must card has a slow light moving across it, the Rest dot breathes, and the now point on Fuel’s chart pulses.',
+    'Tiles, buttons and rows answer when you press them.',
+    'With reduced motion on in your phone’s settings, all of this stays still.',
+  ] },
   { v: '5.13.1', date: 'Dec 1', items: [
     'Home tiles: the bars sit at the bottom of each tile, so they line up across a row whatever the text.',
     'The sleep goal on the Health tile is a lighter stretch of the bar instead of a box.',

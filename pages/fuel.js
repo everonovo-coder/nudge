@@ -435,6 +435,7 @@ function timeline(k) {
     const x = X(now);
     g.push(sv('line', { x1: x, x2: x, y1: T0 - 4, y2: H - 18, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
     if (x < W - 130 || meds.length) g.push(sv('text', { x: clamp(x, 14, W - 14), y: T0 - 3, 'text-anchor': 'middle', style: 'fill:var(--accent)', text: 'now' }));
+    g.push(sv('circle', { class: 'nowring', cx: x, cy: Y(cafAt(now)).toFixed(1), r: 4.5, fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'aria-hidden': 'true' }));
     g.push(sv('circle', { class: 'nowdot', cx: x, cy: Y(cafAt(now)).toFixed(1), r: 4.5, fill: COL.curve, stroke: 'var(--bg)', 'stroke-width': 2 }));
   }
   const pickT = UI.pick.fuel;

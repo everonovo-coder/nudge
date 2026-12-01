@@ -47,7 +47,7 @@ const txt = (p, s) => p.textContent(s);
   await p.locator('.listsec', { hasText: 'Coming up' }).locator('button[type=submit]').click();
   ok('Today rows show a short value on the right', (await txt(p, '.listsec >> nth=0')).includes('Sort old papers') && (await p.locator('.listsec').first().locator('.val').first().textContent()) === '$$$');
   ok('Coming up row with its day', (await p.locator('.listsec', { hasText: 'Coming up' }).locator('.val').textContent()) === 'Wed');
-  await p.locator('.listsec').first().locator('.item', { hasText: 'Laundry' }).locator('.ck').click();
+  await p.locator('.listsec').first().locator('.item', { hasText: 'Laundry' }).locator('.ck').click(); await p.waitForTimeout(800);   // it folds away first
   ok('ticked item moves to Done, struck through', (await p.locator('.listsec.muted .item.done', { hasText: 'Laundry' }).count()) === 1);
   await p.locator('.listsec').first().locator('.txt', { hasText: 'Sort old papers' }).click();
   await p.locator('.sheet .seg button', { hasText: 'Coming up' }).click();

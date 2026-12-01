@@ -62,7 +62,7 @@ PAGES.home = {
           h('i'), S.rest.on ? 'Resting' : 'Rest')),
       h('p', { class: 'hdate', text: shortDate(k) + ' \u00b7 ' + time12(Date.now()) }),
       h('button', { class: 'xpbar', type: 'button', 'aria-label': 'Level ' + L.n + ', ' + x.xp + ' XP, ' + (L.hi - x.xp) + ' XP to Level ' + (L.n + 1), onclick: () => go('status') },
-        h('i', { style: 'width:' + pct.toFixed(1) + '%' })),
+        xpFill(pct, L)),
       updatedNote(),
       mustCard(k),
       planCard(k),
@@ -82,6 +82,14 @@ PAGES.home = {
   },
 };
 
+// The XP bar. Right after Mark done it starts where it was and fills up to the new amount.
+function xpFill(pct, L) {
+  const from = UI.xpFrom; UI.xpFrom = null;
+  const start = from == null || REDUCED ? pct : clamp((from - L.lo) / (L.hi - L.lo), 0, 1) * 100;
+  const i = h('i', { style: 'width:' + start.toFixed(1) + '%' });
+  if (start !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { i.style.transition = 'width 1s cubic-bezier(.2,.7,.2,1) .2s'; i.style.width = pct.toFixed(1) + '%'; }));
+  return i;
+}
 // One live line per tile, so you see the state without opening the page.
 function tileStatus(id) {
   try {
@@ -174,7 +182,7 @@ function mustCard(k) {
     h('button', {
       class: 'btn wide mdone' + (special && !done ? '' : ' primary'), type: 'button', disabled: done ? true : null,
       onclick: e => celebrate(e, () => {
-        m.doneAt = Date.now(); UI.glowMust = true; commit();
+        UI.xpFrom = xpNow().xp; m.doneAt = Date.now(); UI.glowMust = true; commit();
         toast('Must done \u00b7 +' + CONFIG.xpPerMust + ' XP', () => { m.doneAt = null; commit(); });
       }),
     }, done ? 'Done \u00b7 +' + CONFIG.xpPerMust + ' XP' : 'Mark done'),
@@ -427,7 +435,7 @@ function itemRow(it) {
   return h('div', null,
     h('div', { class: 'item' + (it.doneAt ? ' done' : '') },
       h('button', { class: 'ck' + (it.doneAt ? ' on' : ''), type: 'button', 'aria-label': it.doneAt ? 'Mark not done' : 'Mark done',
-        onclick: e => { if (!it.doneAt) { pop(e.currentTarget); buzz(12); SOUND.tick(); } it.doneAt = it.doneAt ? null : Date.now(); commit(); } }, h('span')),
+        onclick: e => { if (it.doneAt) { it.doneAt = null; commit(); } else tickAway(e.currentTarget, () => { it.doneAt = Date.now(); }); } }, h('span')),
       h('button', { class: 'txt', type: 'button', onclick: () => openItem(it) }, it.text),
       label && h('span', { class: 'val' + (it.date && it.date < today() ? ' past' : ''), text: label })));
 }

@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.13.1';
+const VERSION = '5.14';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -303,6 +303,15 @@ function celebrate(e, change) {
   change();
   burstAt(rect, color); buzz([20, 40, 70]); SOUND.done();
 }
+// Tick a list item off: the change is saved at once, the row fills, strikes through and folds away,
+// then the page redraws. Several quick ticks share one redraw.
+function tickAway(btn, change) {
+  change(); save(); buzz(12); SOUND.tick();
+  const row = btn && btn.closest('.item');
+  if (REDUCED || !row) { render(); return; }
+  row.classList.add('ticking');
+  clearTimeout(tickAway.t); tickAway.t = setTimeout(() => { tickAway.t = null; render(); }, 620);
+}
 function runCountUps() {
   if (REDUCED) return;
   document.querySelectorAll('#app [data-count]').forEach(el => {
@@ -417,18 +426,19 @@ const icon = name => sv('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'cu
 function go(page) {
   if (page === 'home') { if (history.state && history.state.page) history.back(); return; }
   history.pushState({ page }, '');
-  show(page);
+  show(page, 'fwd');
 }
-function show(page) {
+// dir: 'fwd' when a page opens on top, 'back' when you return; the page slides in from that side.
+function show(page, dir) {
   UI.page = PAGES[page] ? page : 'home';
-  UI.openItem = null; UI.editMust = false; UI.animate = true;
+  UI.openItem = null; UI.editMust = false; UI.animate = true; UI.dir = dir || '';
   if (PAGES[UI.page].open) PAGES[UI.page].open();
   render(); toTop();
 }
 function goBack() { if (history.state && history.state.page) history.back(); else show('home'); }
 window.addEventListener('popstate', () => {
   if (SHEET.name) { hideSheet(); return; }
-  show((history.state && history.state.page) || 'home');
+  show((history.state && history.state.page) || 'home', 'back');
 });
 
 // Shown in place of a page that hit an error. Your data is untouched.
@@ -461,8 +471,9 @@ function render() {
     UI.animate = false;
     if (!REDUCED) {
       // Slide in only when a page opens; later redraws stay still.
-      app.classList.remove('enter', 'build'); void app.offsetWidth; app.classList.add('enter', 'build');
-      clearTimeout(render.enterT); render.enterT = setTimeout(() => app.classList.remove('enter'), 700);
+      app.classList.remove('enter', 'build', 'fwd', 'back'); void app.offsetWidth; app.classList.add('enter', 'build');
+      if (UI.dir) app.classList.add(UI.dir);
+      clearTimeout(render.enterT); render.enterT = setTimeout(() => app.classList.remove('enter', 'fwd', 'back'), 700);
       // Charts and bars build up once when a page opens (bars grow, lines draw), then stay still.
       clearTimeout(render.buildT); render.buildT = setTimeout(() => app.classList.remove('build'), 1500);
     }
