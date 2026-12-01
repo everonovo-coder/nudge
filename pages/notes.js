@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.6', date: 'Dec 1', items: [
+    'Balance: Over time, under Goals. A line shows Spendable each day, with a dashed line for what all your goals cost. Columns show money in and out each week, or each month once there’s more than 16 weeks of it.',
+    'Tap a week (or month) to see what came in, what went out, and Spendable at the end of it.',
+    'Revenue streams: each stream shows its share of all money in.',
+  ] },
   { v: '5.5', date: 'Dec 1', items: [
     'Health: each night now sits under the day you went to bed, so 11 pm Monday to 7 am Tuesday is Monday night. A bedtime after midnight still counts as the night before.',
     'Tap a bar on the sleep chart, then Edit this night to change its date or times, or delete it. Empty nights have Add this night.',
