@@ -11,15 +11,15 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
 
   // First install: no "Updated" line.
   ok('first install: no Updated line', (await p.locator('.updated').count()) === 0);
-  ok('first install stores the version', await p.evaluate(() => S.seenVersion === VERSION && VERSION === '5.11'));
+  ok('first install stores the version', await p.evaluate(() => S.seenVersion === VERSION && VERSION === '5.12'));
 
   // Tap the version: patch notes, newest first, current marked.
-  ok('version label is a button', (await p.locator('.brandline button.ver').textContent()) === 'V5.11');
+  ok('version label is a button', (await p.locator('.brandline button.ver').textContent()) === 'V5.12');
   await p.click('.brandline .ver'); await p.waitForTimeout(300);
   const vs = await p.locator('.note-card .nv').allTextContents();
-  ok('notes page lists versions newest first', vs[0] === 'V5.11' && vs[1] === 'V5.10' && vs[vs.length - 1] === 'V1.0' && vs.length === 25, vs.join(' '));
-  ok('current version is marked', (await p.locator('.note-card.cur .nv').textContent()) === 'V5.11' && (await p.locator('.note-card.cur .k').textContent()).startsWith('This version'));
-  ok('header says which version you are on', (await p.textContent('#app')).includes('You’re on V5.11'));
+  ok('notes page lists versions newest first', vs[0] === 'V5.12' && vs[1] === 'V5.11' && vs[vs.length - 1] === 'V1.0' && vs.length === 26, vs.join(' '));
+  ok('current version is marked', (await p.locator('.note-card.cur .nv').textContent()) === 'V5.12' && (await p.locator('.note-card.cur .k').textContent()).startsWith('This version'));
+  ok('header says which version you are on', (await p.textContent('#app')).includes('You’re on V5.12'));
   const txt = await p.textContent('#app');
   ok('notes have no add links or email addresses', !/#add=|@[a-z0-9-]+\./i.test(txt));
   await p.goBack(); await p.waitForTimeout(300);
@@ -28,10 +28,10 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
   // An existing user from V5.1 (saved data without seenVersion): Updated line once.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('nudge-local-v1')); delete s.seenVersion; localStorage.setItem('nudge-local-v1', JSON.stringify(s)); });
   await p.reload(); await p.waitForTimeout(300);
-  ok('upgrade from 5.1 shows the Updated line', (await p.locator('.updated').count()) === 1 && (await p.textContent('.updated')).includes('Updated to V5.11'), await p.locator('.updated').count() ? await p.textContent('.updated') : 'none');
+  ok('upgrade from 5.1 shows the Updated line', (await p.locator('.updated').count()) === 1 && (await p.textContent('.updated')).includes('Updated to V5.12'), await p.locator('.updated').count() ? await p.textContent('.updated') : 'none');
   ok('Updated line sits above the must', await p.evaluate(() => { const u = document.querySelector('.updated'), m = document.querySelector('.must'); return !!(u && m && (u.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
   await p.click('.updated .un'); await p.waitForTimeout(300);
-  ok('tapping it opens the notes', (await p.locator('.note-card').count()) === 25);
+  ok('tapping it opens the notes', (await p.locator('.note-card').count()) === 26);
   await p.goBack(); await p.waitForTimeout(300);
   ok('after reading, the line is gone', (await p.locator('.updated').count()) === 0);
   await p.reload(); await p.waitForTimeout(300);
@@ -41,13 +41,13 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
   await p.evaluate(() => { S.seenVersion = '5.1'; save(); render(); });
   ok('line back for the dismiss test', (await p.locator('.updated').count()) === 1);
   await p.click('.updated .x'); await p.waitForTimeout(300);
-  ok('× dismisses it', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => JSON.parse(localStorage.getItem('nudge-local-v1')).seenVersion === '5.11'));
+  ok('× dismisses it', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => JSON.parse(localStorage.getItem('nudge-local-v1')).seenVersion === '5.12'));
 
   // Versions compare part by part: 5.10 > 5.9, 5.9.1 > 5.9, and an older app never says "Updated".
   ok('verCmp orders three-part versions', await p.evaluate(() => verCmp('5.10', '5.9') > 0 && verCmp('5.9.1', '5.9') > 0 && verCmp('5.9.2', '5.9.1') > 0 && verCmp('5.10', '5.9.2') > 0 && verCmp('6.0', '5.10') > 0 && verCmp('5.9', '5.9.0') === 0 && verCmp('5.8', '5.9') < 0));
-  await p.evaluate(() => { S.seenVersion = '5.10'; save(); render(); });
-  ok('5.10 to 5.11 shows the Updated line', (await p.locator('.updated').count()) === 1);
-  await p.evaluate(() => { S.seenVersion = '5.12'; save(); render(); });
+  await p.evaluate(() => { S.seenVersion = '5.11'; save(); render(); });
+  ok('5.11 to 5.12 shows the Updated line', (await p.locator('.updated').count()) === 1);
+  await p.evaluate(() => { S.seenVersion = '5.13'; save(); render(); });
   ok('seen a newer version: no Updated line', (await p.locator('.updated').count()) === 0);
   await p.evaluate(() => { S.seenVersion = VERSION; save(); render(); });
 
@@ -55,7 +55,7 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
   await p.evaluate(() => { const s = JSON.parse(JSON.stringify(S)); delete s.seenVersion; window.__bk = JSON.stringify(s); });
   await p.evaluate(async () => { await restore({ text: async () => window.__bk }); });
   await p.waitForTimeout(300);
-  ok('restore keeps the line dismissed', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => S.seenVersion === '5.11'));
+  ok('restore keeps the line dismissed', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => S.seenVersion === '5.12'));
 
   // Line wraps cleanly at phone width, nothing overflows.
   await p.evaluate(() => { S.seenVersion = '5.1'; save(); render(); });

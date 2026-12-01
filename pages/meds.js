@@ -40,15 +40,17 @@ function myMedsBlock() {
     h('div', { class: 'qhead' }, guide, h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, '+ Add another')));
 }
 function medCard(med) {
-  const t = takenToday(med), r = refillOf(med);
+  const t = takenToday(med), r = refillOf(med), st = t && medState(t);
   const take = e => { pop(e.currentTarget); logEntry({ type: 'medication', item: med.item, dose: med.dose || null, at: logTime() }); };
   return h('div', { class: 'mymed' },
     h('div', { class: 'mmh' }, h('span', { class: 'mmn', text: medName(med) }),
       h('button', { class: 'link', type: 'button', onclick: () => editMed(med) }, 'Edit')),
     h('div', { class: 'frow' },
-      h('span', { class: 'mmt' + (t ? ' ok' : ''), text: t ? 'Taken ' + time12(t.at) : 'Not logged today' + (med.time ? ' · usually ' + hm12(med.time) : '') }),
+      h('span', { class: 'mmt' + (t ? ' ok' : '') + (st && st.soon ? ' soon' : ''), text: t ? 'Taken ' + time12(t.at) + (st ? ' · ' + st.text : '') : 'Not logged today' + (med.time ? ' · usually ' + hm12(med.time) : '') }),
       t ? h('button', { class: 'link fixed', type: 'button', onclick: take }, '+ Another dose')
         : h('button', { class: 'btn primary fixed tookit', type: 'button', onclick: take }, 'Took it')),
+    // how far through today's dose, from typical timing
+    st && h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
     r && h('div', { class: 'frow' },
       h('span', { class: 'mmr' + (r.soon ? ' warn' : ''), text: refillText(r) }),
       h('button', { class: 'link acc fixed', type: 'button', onclick: () => pickedUp(med) }, 'Picked up')));

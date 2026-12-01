@@ -99,7 +99,7 @@ const txt = (p, s) => p.textContent(s);
 
   /* FUEL */
   await p.click('.ptile.t-fuel');
-  ok('fuel: Right now with gauge, peak and meds side', (await txt(p, '.hud')).includes('Right now') && (await p.locator('.gauge').count()) === 1 && (await txt(p, '.hud')).includes('No meds active'));
+  ok('fuel: Right now with meds line and gauge', (await txt(p, '.hud')).includes('Right now') && (await p.locator('.gauge').count()) === 1 && (await txt(p, '.hud')).includes('No meds active'));
   ok('today total sits beside the gauge, not on it', (await p.locator('.gauge line').count()) === 0 && (await txt(p, '.daytot')).includes('/ 400 mg'));
   await openSec(p, 'Something else');
   await p.selectOption('[data-keep="f-drink"]', 'Coffee, brewed (1 cup)');
@@ -114,12 +114,12 @@ const txt = (p, s) => p.textContent(s);
   await p.click('.btn.primary:has-text("Log it")');
   s = await st(p);
   ok('logged at the chosen time', Math.abs(s.fuel.entries[1].at - (Date.now() - 2 * 3600e3)) < 120e3 && s.fuel.entries[1].dose === 18);
-  ok('med shows in Right now with its state and meter', /Concerta 18 mg/.test(await txt(p, '.medsnow')) && /active · to ~/.test(await txt(p, '.medsnow')) && (await p.locator('.medsnow .bar').count()) === 1);
+  ok('med shows in Right now with its state and meter', /Concerta 18 mg/.test(await txt(p, '.hud .mymeds')) && /Taken .* · active to ~/.test(await txt(p, '.hud .mymeds .mmt')) && (await p.locator('.hud .mymeds .bar').count()) === 1);
   await p.click('button:has-text("Back to now")');
   await p.locator('.chip.acc', { hasText: 'Coffee' }).click();
   ok('usual chip logs', (await st(p)).fuel.entries.length === 3);
   ok('recent chips list other recent items', (await p.locator('.chip', { hasText: 'Concerta' }).count()) >= 1);
-  ok('caffeine curve shown once there is caffeine', (await p.locator('.cafsvg').count()) === 1);
+  ok('one chart on the page', (await p.locator('svg.chart').count()) === 1);
   // edit a time from Today's list
   await p.locator('.card.list-card .tl.tap', { hasText: 'Concerta' }).click();
   const threeAgo = await p.evaluate(() => { const d = new Date(Date.now() - 3 * 3600e3); return pad(d.getHours()) + ':' + pad(d.getMinutes()); });
