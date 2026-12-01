@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.3';
+const VERSION = '5.4';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -513,6 +513,8 @@ function tick() {
    The part after # never leaves the phone (browsers don't send it), so a
    link can carry your own items without them ever reaching GitHub.
    ===================================================================== */
+const isDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const isHHMM = t => typeof t === 'string' && /^\d{2}:\d{2}$/.test(t);
 function decodeAdd(text) {
   const m = String(text || '').trim().match(/(?:#add=)?([A-Za-z0-9_-]+={0,2})$/);
   if (!m) return null;
@@ -530,14 +532,29 @@ function applyAdd(pack) {
   const has = (text, list) => S.items.some(i => i.text === text && (!list || i.list === list));
   let n = 0;
   if (pack.must && pack.must.text) {
-    const m = mustFor(pack.must.day);
-    if (!m) { S.musts.push({ day: pack.must.day, text: pack.must.text, why: pack.must.why || '', doneAt: null, setAt: Date.now() }); n++; }
-    else if (m.text !== pack.must.text && !has(pack.must.text)) { S.items.unshift({ id: uid(), text: pack.must.text, value: pack.must.why || '', list: 'today', doneAt: null, created: Date.now() }); n++; }
+    const pm = pack.must, day = isDay(pm.day) ? pm.day : today(), m = mustFor(day);
+    // A call or form must keeps its details: number, hours, what to have ready, link.
+    const extra = {};
+    if (pm.kind === 'call' || pm.kind === 'form') extra.kind = pm.kind;
+    ['phone', 'ready', 'link'].forEach(f => { if (typeof pm[f] === 'string' && pm[f].trim()) extra[f] = pm[f].trim().slice(0, 800); });
+    if (isHHMM(pm.open) && isHHMM(pm.close)) { extra.open = pm.open; extra.close = pm.close; }
+    if (typeof pm.weekdays === 'boolean') extra.weekdays = pm.weekdays;
+    if (!m) { S.musts.push(Object.assign({ day, text: pm.text, why: pm.why || '', doneAt: null, setAt: Date.now() }, extra)); n++; }
+    else if (m.text !== pm.text && !has(pm.text)) { S.items.unshift({ id: uid(), text: pm.text, value: pm.why || '', list: 'today', doneAt: null, created: Date.now() }); n++; }
   }
   (pack.items || []).forEach((it, i) => {
     if (!it.text || has(it.text)) return;
     const done = it.done ? (it.done === true ? Date.now() - (i + 1) * 60e3 : fromKey(it.done).getTime()) : null;
-    S.items.push({ id: uid(), text: it.text, value: it.value || '', list: it.list === 'coming' ? 'coming' : 'today', doneAt: done, undated: it.done === true || undefined, created: Date.now() });
+    const date = isDay(it.date) ? it.date : undefined;
+    S.items.push({ id: uid(), text: it.text, value: it.value || '', date, list: it.list === 'coming' || (date && date > today()) ? 'coming' : 'today', doneAt: done, undated: it.done === true || undefined, created: Date.now() });
+    n++;
+  });
+  // My meds: added only if that med isn't set up yet.
+  S.fuel.meds = S.fuel.meds || [];
+  (pack.meds || []).forEach(md => {
+    if (!md || typeof md.item !== 'string' || !md.item.trim() || S.fuel.meds.some(x => x.item === md.item)) return;
+    const dose = Number(md.dose), supply = parseInt(md.supply, 10);
+    S.fuel.meds.push({ id: uid(), item: md.item.trim().slice(0, 60), dose: dose > 0 ? dose : null, time: isHHMM(md.time) ? md.time : '', supply: supply > 0 ? supply : null, pickup: isDay(md.pickup) ? md.pickup : '' });
     n++;
   });
   if (pack.xp && pack.xp.carry) { S.xpCarry = (S.xpCarry || 0) + pack.xp.carry; S.xpHistory = (S.xpHistory || []).concat(pack.xp.days || []); S.xpMustsOnly = false; mustsOnlyXp(S); }
@@ -547,8 +564,14 @@ function applyAdd(pack) {
 function offerAdd(pack) {
   if (!pack) { toast('That link didn\u2019t work. Copy the whole link and try again.'); return; }
   const lines = [];
-  if (pack.must) lines.push(['Must', pack.must.text + (pack.must.why ? ' \u00b7 ' + pack.must.why : '')]);
-  (pack.items || []).forEach(it => lines.push([it.done ? 'Done' : it.list === 'coming' ? 'Coming up' : 'Today', it.text + (it.value ? ' \u00b7 ' + it.value : '')]));
+  if (pack.must) {
+    const pm = pack.must, day = isDay(pm.day) ? pm.day : today();
+    const taken = mustFor(day) && mustFor(day).text !== pm.text;   // that day has another must: this one goes on Today
+    lines.push([taken ? 'Today' : 'Must', pm.text + (pm.why ? ' \u00b7 ' + pm.why : '') + (pm.kind === 'call' ? ' \u00b7 call' + (pm.phone ? ' ' + pm.phone : '') : pm.kind === 'form' ? ' \u00b7 form' : '') + (day !== today() ? ' \u00b7 ' + dayLabel(day) : '') + (taken ? ' (that day already has a must)' : '')]);
+  }
+  (pack.items || []).forEach(it => lines.push([it.done ? 'Done' : it.list === 'coming' || (isDay(it.date) && it.date > today()) ? 'Coming up' : 'Today', it.text + (it.value ? ' \u00b7 ' + it.value : '') + (isDay(it.date) ? ' \u00b7 ' + dayLabel(it.date) : '')]));
+  (pack.meds || []).forEach(md => md && typeof md.item === 'string' && md.item.trim() && lines.push(['My med', shortName(md.item) + (md.dose ? ' ' + md.dose + ' mg' : '') + (isHHMM(md.time) ? ' \u00b7 ' + hm12(md.time) : '')
+    + ((S.fuel.meds || []).some(x => x.item === md.item) ? ' (already set up, skipped)' : '')]));
   const mustXp = pack.xp ? (pack.xp.days || []).reduce((n, d) => { const m = /Must\s+(\d+)/i.exec(d.note || ''); return n + (m ? Number(m[1]) : 0); }, 0) : 0;
   if (mustXp > 0) lines.push(['Level', '+' + mustXp + ' XP from old musts']);
   formSheet('add', pack.title || 'Add to Nudge', () => h('div', { class: 'form' },

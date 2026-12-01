@@ -74,7 +74,9 @@ PAGES.home = {
       listSection('coming', 'Coming up'),
       doneSection(),
       installNote(),
-      h('button', { class: 'link', type: 'button', style: 'align-self:center', onclick: () => go('backup') }, backupText()),
+      h('div', { class: 'foot' },
+        h('button', { class: 'link', type: 'button', onclick: openClaude }, 'Send to Claude'),
+        h('button', { class: 'link', type: 'button', onclick: () => go('backup') }, backupText())),
     ];
   },
 };

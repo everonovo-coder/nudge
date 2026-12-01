@@ -5,6 +5,10 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.4', date: 'Dec 1', items: [
+    'Send to Claude (bottom of Home, and on Backup): copies a short update for your ADHD project with your must, lists, sleep, meds and caffeine. Money stays out. Save your project link once and one tap copies it and opens the project.',
+    'Add links from the project can now bring a call or form must with its number, hours and checklist, dated Coming up items, and your meds for My meds.',
+  ] },
   { v: '5.3', date: 'Nov 30', items: [
     'Remind me on the must: puts it in your calendar at a time you pick, so you get a reminder even with Nudge closed.',
     'A must can be a call: tap to call, whether they’re open right now, what to have ready, and a notes box for the reference number. If they’re closed for the day, one tap moves it to the next day they’re open.',

@@ -27,6 +27,9 @@ PAGES.backup = {
       !standalone && sec('m-home', 'Home screen', () => UI.installEvt
         ? h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: install }, 'Add to home screen'))
         : h('p', { text: 'Samsung Internet: menu ≡ → Add page to → Home screen. Chrome: menu ⋮ → Add to home screen.' }), { fold: false }),
+      sec('m-claude', 'Your ADHD project', () => h('div', { class: 'blk' },
+        h('p', { class: 'small', text: 'Send to Claude copies a short update (no money) to paste into your project. The project sends musts, items and meds back as add links: open one, or paste it below.' }),
+        h('button', { class: 'btn wide', type: 'button', onclick: openClaude }, 'Send to Claude')), { open: true }),
       sec('m-add', 'Add from a link', () => {
         const f = field({ 'data-keep': 'add-code', placeholder: 'Paste a Nudge add link', 'aria-label': 'Nudge add link' });
         return h('div', { class: 'form' },

@@ -16,6 +16,7 @@
   - pages/more.js    Backup: backup, restore, install, storage
   - pages/meds.js    My meds, refills, how it worked, med guide (part of Fuel)
   - pages/notes.js   Patch notes (tap the version on Home)
+  - pages/claude.js  Send to Claude: the update you paste into your ADHD project
   manifest.webmanifest, sw.js, icons/, fonts/ only help it install and work offline.
 -->
 <html lang="en" data-tab="today">
@@ -312,6 +313,7 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .note-card .nv{font:600 18px var(--sans);color:var(--fg)}
 .notes{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--fg2)}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.foot{display:flex;flex-wrap:wrap;justify-content:center;gap:0 24px}
 .must .mlinks{display:flex;gap:18px}
 .callst{margin:0;font:500 15px var(--sans);color:var(--muted)}
 .callst.open{color:var(--accent)}
@@ -435,17 +437,18 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.3"></script>
-<script src="core.js?v=5.3"></script>
-<script src="pages/home.js?v=5.3"></script>
-<script src="pages/stuck.js?v=5.3"></script>
-<script src="pages/rest.js?v=5.3"></script>
-<script src="pages/fuel.js?v=5.3"></script>
-<script src="pages/meds.js?v=5.3"></script>
-<script src="pages/health.js?v=5.3"></script>
-<script src="pages/balance.js?v=5.3"></script>
-<script src="pages/more.js?v=5.3"></script>
-<script src="pages/notes.js?v=5.3"></script>
+<script src="settings.js?v=5.4"></script>
+<script src="core.js?v=5.4"></script>
+<script src="pages/home.js?v=5.4"></script>
+<script src="pages/stuck.js?v=5.4"></script>
+<script src="pages/rest.js?v=5.4"></script>
+<script src="pages/fuel.js?v=5.4"></script>
+<script src="pages/meds.js?v=5.4"></script>
+<script src="pages/health.js?v=5.4"></script>
+<script src="pages/balance.js?v=5.4"></script>
+<script src="pages/more.js?v=5.4"></script>
+<script src="pages/notes.js?v=5.4"></script>
+<script src="pages/claude.js?v=5.4"></script>
 <script>boot();</script>
 </body>
 </html>
