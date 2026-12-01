@@ -63,6 +63,7 @@ const CONFIG = {
   salesTax: 13,               // % added to goals that have tax on (Ontario HST)
   goalCategories: ['Needs', 'Tools', 'Fun'],
   gamePlatforms: ['PS3', 'Wii', 'Switch'],
+  entryTags: ['Food', 'Bills', 'Transport', 'Games'],   // tags offered when you log money (tags you make are added)
 
   // ── Home ────────────────────────────────────────────────
   planFrom: 18,         // "Plan tomorrow" shows on Home from this hour (24-hour clock)
