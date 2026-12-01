@@ -1,0 +1,188 @@
+// V5.3: must reminders, call and form mode, meds. Eastern time. Mon Nov 30 2026 is a Monday.
+const { chromium, devices } = require('playwright');
+const OUT = process.env.OUT || require('os').tmpdir();
+const fs = require('fs');
+const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + x : ''));
+const at = s => new Date(s + '-05:00');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['Galaxy S24'], viewport: { width: 360, height: 1400 }, deviceScaleFactor: 1, timezoneId: 'America/New_York', acceptDownloads: true, serviceWorkers: 'block' });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  const T = async s => { await p.clock.setFixedTime(at(s)); await p.evaluate(() => { render(); if (SHEET.name) renderSheet(); }); await p.waitForTimeout(150); };
+  const ics = async click => { const [dl] = await Promise.all([p.waitForEvent('download'), click()]); return fs.readFileSync(await dl.path(), 'utf8'); };
+  const txt = async sel => (await p.locator(sel).first().textContent()) || '';
+  await p.clock.setFixedTime(at('2026-11-30T10:00:00'));
+  await p.goto('http://127.0.0.1:8123/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(300);
+
+  /* ── Call must ── */
+  await p.fill('[data-keep="must-text"]', 'Call the clinic');
+  await p.fill('[data-keep="must-why"]', '$50/mo');
+  await p.click('.must .seg button:has-text("Call")');
+  ok('Call shows phone, hours and have-ready fields', await p.locator('[data-keep="must-phone"]').count() === 1 && await p.inputValue('[data-keep="must-open"]') === '09:00' && await p.inputValue('[data-keep="must-close"]') === '17:00' && await p.locator('[data-keep="must-wkd"]').isChecked());
+  ok('text typed before switching to Call is kept', await p.inputValue('[data-keep="must-text"]') === 'Call the clinic');
+  await p.fill('[data-keep="must-phone"]', '1-800-555-0123');
+  await p.fill('[data-keep="must-ready"]', 'Health card\nReferral letter\n\nAsk about the wait list');
+  await p.click('.must button[type=submit]'); await p.waitForTimeout(200);
+  ok('status: open now, closes 5 pm', (await txt('.must .callst')) === 'Open now · closes 5:00 pm' && await p.locator('.must .callst.open').count() === 1, await txt('.must .callst'));
+  ok('call button is the main action, dials the number', (await p.getAttribute('.must a.callbtn', 'href')) === 'tel:18005550123' && (await p.getAttribute('.must a.callbtn', 'class')).includes('primary') && (await txt('.must a.callbtn')) === 'Call 1-800-555-0123');
+  ok('Mark done is secondary for a call', !(await p.getAttribute('.must .mdone', 'class')).includes('primary'));
+  ok('have-ready list, blank lines dropped', (await p.locator('.must .ready .check').allTextContents()).join('|') === 'Health card|Referral letter|Ask about the wait list');
+  await p.locator('.must .ready .check').nth(1).click();
+  ok('ticking an item is saved', await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('nudge-local-v1')).musts[0].readyDone) === '[1]'));
+  await p.fill('[data-keep="must-notes"]', 'Ref 4471, spoke to Dana');
+  ok('notes save as you type', await p.evaluate(() => JSON.parse(localStorage.getItem('nudge-local-v1')).musts[0].notes === 'Ref 4471, spoke to Dana'));
+  await T('2026-11-30T16:30:00');
+  ok('last hour: closes in 30 min', (await txt('.must .callst')) === 'Open now · closes in 30 min', await txt('.must .callst'));
+  await T('2026-11-30T08:00:00');
+  ok('before opening: Opens 9 am, call not primary', (await txt('.must .callst')) === 'Opens 9:00 am' && !(await p.getAttribute('.must a.callbtn', 'class')).includes('primary') && await p.locator('.must .movebtn').count() === 0);
+
+  // Remind me
+  await T('2026-11-30T10:00:00');
+  await p.click('.must .mlinks button:has-text("Remind me")');
+  ok('reminder time defaults to the next quarter hour after 30 min', await p.inputValue('[data-keep="rm-time"]') === '10:30');
+  await p.fill('[data-keep="rm-time"]', '15:00');
+  const mi = await ics(() => p.click('.sheet .btn:has-text("Add to calendar")'));
+  ok('must reminder: timed event at 3 pm with an alarm', mi.includes('DTSTART:20261130T150000') && mi.includes('DTEND:20261130T151500') && mi.includes('TRIGGER:PT0S') && mi.includes('SUMMARY:Must: Call the clinic') && mi.includes('Call 1-800-555-0123') && !mi.includes('RRULE') && mi.includes('\r\n'), mi);
+  await p.waitForTimeout(300);
+  ok('header shows the reminder time', (await txt('.must .mlinks')).includes('Reminder 3:00 pm'));
+  await p.click('.must .mlinks button:has-text("Reminder")'); await p.fill('[data-keep="rm-time"]', '09:00');
+  await p.click('.sheet .btn:has-text("Add to calendar")'); await p.waitForTimeout(200);
+  ok('a time that has passed is refused', (await txt('#toast')).includes('passed') && !(await p.evaluate(() => document.getElementById('sheet').hidden)));
+  await p.goBack(); await p.waitForTimeout(300);
+
+  // Closed for the day: move to the next open day
+  await T('2026-11-30T18:00:00');
+  ok('after close: opens tomorrow 9 am', (await txt('.must .callst')) === 'Closed now · opens tomorrow 9:00 am', await txt('.must .callst'));
+  ok('offers to move it to tomorrow', (await txt('.must .movebtn')) === 'Move it to tomorrow');
+  await p.click('.must .movebtn'); await p.waitForTimeout(300);
+  const moved = await p.evaluate(() => S.musts.map(m => ({ day: m.day, text: m.text, phone: m.phone, notes: m.notes, ready: m.ready })));
+  ok('moved: only on Dec 1, with phone, notes and list', moved.length === 1 && moved[0].day === '2026-12-01' && moved[0].phone === '1-800-555-0123' && moved[0].notes === 'Ref 4471, spoke to Dana' && moved[0].ready.includes('Health card'), JSON.stringify(moved));
+  ok('today is free for another must; tomorrow shows it', await p.locator('[data-keep="must-text"]').count() === 1 && (await txt('.plan')).includes('Call the clinic'));
+  await T('2026-12-01T09:30:00');
+  ok('next day it is the must, open now', (await txt('.must .task')) === 'Call the clinic' && (await txt('.must .callst')).startsWith('Open now'));
+  // Friday evening → Monday
+  await p.evaluate(() => { S.musts = [{ day: '2026-12-04', text: 'Call clinic', why: '', doneAt: null, setAt: Date.now(), kind: 'call', phone: '555', open: '09:00', close: '16:00', weekdays: true }]; save(); });
+  await T('2026-12-04T17:00:00');
+  ok('Friday after close: opens Mon, move to Mon', (await txt('.must .callst')) === 'Closed now · opens Mon 9:00 am' && (await txt('.must .movebtn')) === 'Move it to Mon', await txt('.must .callst'));
+  await T('2026-12-05T11:00:00');
+  ok('Saturday: carry-over offered with the call details', (await txt('.must .carry')).includes('Call clinic'));
+  await p.click('.must .carry'); await p.waitForTimeout(200);
+  ok('carried must keeps phone and hours', (await txt('.must .callst')) === 'Closed now · opens Mon 9:00 am' && await p.locator('.must a.callbtn').count() === 1);
+
+  // Making a list item the must clears the call details
+  await p.evaluate(() => { S.items.push({ id: 'x1', text: 'Laundry', value: '', list: 'today', doneAt: null, created: Date.now() }); save(); render(); });
+  await p.locator('.item .txt', { hasText: 'Laundry' }).click();
+  await p.click('.sheet .btn:has-text("Make it the must")'); await p.waitForTimeout(400);
+  ok('replaced must has no call details left', (await txt('.must .task')) === 'Laundry' && await p.locator('.must .callst, .must a.callbtn, .must textarea').count() === 0 && (await p.getAttribute('.must .mdone', 'class')).includes('primary'));
+
+  // Form must
+  await p.click('.must .mlinks button:has-text("Edit")');
+  await p.click('.must .seg button:has-text("Form")');
+  await p.fill('[data-keep="must-link"]', 'example.org/apply');
+  await p.fill('[data-keep="must-ready"]', 'Lease\nPay stubs');
+  await p.click('.must button[type=submit]'); await p.waitForTimeout(200);
+  ok('form must: open button with a full link, What you need', (await p.getAttribute('.must a.btn.primary', 'href')) === 'https://example.org/apply' && (await txt('.must .ready .k')) === 'What you need' && (await p.getAttribute('[data-keep="must-notes"]', 'placeholder')) === 'Where you left off');
+  await p.click('.must .mlinks button:has-text("Edit")'); await p.click('.must .seg button:has-text("Task")'); await p.click('.must button[type=submit]'); await p.waitForTimeout(200);
+  ok('back to a plain task removes the form details', await p.evaluate(() => { const m = mustFor(today()); return !m.kind && !m.link && !m.ready; }));
+
+  // Plan tomorrow carries the call details
+  await p.evaluate(() => { S.musts = [{ day: '2026-12-05', text: 'Call pharmacy', why: '', doneAt: null, setAt: Date.now(), kind: 'call', phone: '555-0199', open: '10:00', close: '18:00', weekdays: false }]; save(); render(); });
+  await T('2026-12-05T20:00:00');
+  await p.click('.plan'); await p.locator('.sheet .chip', { hasText: 'Carry: Call pharmacy' }).click(); await p.click('.sheet .btn:has-text("Save plan")'); await p.waitForTimeout(300);
+  ok('plan tomorrow keeps phone and hours', await p.evaluate(() => { const m = mustFor('2026-12-06'); return m && m.phone === '555-0199' && m.weekdays === false && m.open === '10:00'; }));
+
+  /* ── Meds ── */
+  await p.evaluate(() => { localStorage.clear(); });
+  await p.clock.setFixedTime(at('2026-11-30T10:00:00')); await p.reload(); await p.waitForTimeout(300);
+  await p.evaluate(() => go('fuel')); await p.waitForTimeout(300);
+  const secs = await p.locator('#app .sec .sl').allTextContents();
+  ok('no meds yet: My meds sits after Today', secs.indexOf('My meds') > secs.indexOf('Today') && (await txt('#app')).includes('Add my med'), secs.join(','));
+  await p.click('button:has-text("Add my med")');
+  await p.selectOption('[data-keep="mm-item"]', 'Concerta (methylphenidate)');
+  await p.fill('[data-keep="mm-dose"]', '30'); await p.fill('[data-keep="mm-time"]', '08:00');
+  await p.fill('[data-keep="mm-supply"]', '30'); await p.fill('[data-keep="mm-pickup"]', '2026-11-10');
+  const dose = await ics(() => p.click('.sheet .btn:has-text("Daily dose")'));
+  ok('daily dose reminder repeats at 8 am', dose.includes('RRULE:FREQ=DAILY') && dose.includes('DTSTART:20261130T080000') && dose.includes('SUMMARY:Take Concerta 30 mg') && dose.includes('TRIGGER:PT0S'), dose);
+  const refill = await ics(() => p.click('.sheet .btn:has-text("Refill")'));
+  ok('refill reminder a week before running out (Dec 10)', refill.includes('DTSTART;VALUE=DATE:20261203') && refill.includes('SUMMARY:Refill Concerta') && refill.includes('TRIGGER:PT9H'), refill);
+  await p.click('.sheet .btn:has-text("Save")'); await p.waitForTimeout(300);
+  const secs2 = await p.locator('#app .sec .sl').allTextContents();
+  ok('with a med set, My meds sits above Log', secs2.indexOf('My meds') < secs2.indexOf('Log'), secs2.join(','));
+  ok('row: name, not logged, usual time, refill countdown', (await txt('.mymed .mmn')) === 'Concerta 30 mg' && (await txt('.mymed .mmt')) === 'Not logged today · usually 8:00 am' && (await txt('.mymed .mmr')) === '10 days left · runs out Thu Dec 10' && await p.locator('.mymed .mmr.warn').count() === 0, await txt('.mymed .mmr'));
+  await p.evaluate(() => go('home')); await p.waitForTimeout(200);
+  ok('Home tile: not logged yet (2 h past usual time)', (await p.locator('.t-fuel .pts').textContent()) === 'Concerta not logged today');
+  await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
+  await p.click('.mymed .tookit'); await p.waitForTimeout(300);
+  ok('Took it logs the dose', (await txt('.mymed .mmt')) === 'Taken 10:00 am' && await p.evaluate(() => S.fuel.entries.filter(e => e.type === 'medication' && e.item.startsWith('Concerta') && e.dose === 30).length === 1) && (await txt('.mymed .frow button')) === '+ Another dose');
+  ok('no rating card right after the dose', await p.locator('.hud.rate').count() === 0);
+  // wear-off
+  ok('wear line: wears off 8 to 10 pm', (await txt('.medrow .wo')) === 'Wears off ~8:00 pm to 10:00 pm', await txt('.medrow .wo'));
+  await T('2026-11-30T19:20:00');
+  ok('last hour: starts wearing off in 40 min, amber', (await txt('.medrow .wo')) === 'Starts wearing off in 40 min' && await p.locator('.medrow .wo.soon').count() === 1, await txt('.medrow .wo'));
+  await p.evaluate(() => go('home')); await p.waitForTimeout(200);
+  ok('Home tile: wears off ~8 pm', (await p.locator('.t-fuel .pts').textContent()) === 'Concerta wears off ~8:00 pm', await p.locator('.t-fuel .pts').textContent());
+  await T('2026-11-30T20:30:00');
+  ok('Home tile: wearing off', (await p.locator('.t-fuel .pts').textContent()) === 'Concerta wearing off');
+  await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
+  ok('Fuel: wearing off, done by 10 pm', (await txt('.medrow .wo')) === 'Wearing off, done by ~10:00 pm');
+  // rating
+  ok('rating card shows 3 h after the dose', await p.locator('.hud.rate').count() === 1 && (await txt('.hud.rate .k')) === 'How did Concerta work today?');
+  await p.click('.hud.rate .seg button:has-text("Worked well")'); await p.waitForTimeout(150);
+  await p.click('.hud.rate .chip:has-text("Appetite down")'); await p.click('.hud.rate .chip:has-text("Jittery")'); await p.click('.hud.rate .chip:has-text("Jittery")');
+  ok('effects toggle', await p.evaluate(() => JSON.stringify(S.fuel.entries.find(e => e.type === 'medication').effects) === '["Appetite down"]'));
+  await p.click('.hud.rate .btn:has-text("Done")'); await p.waitForTimeout(200);
+  ok('Done hides the card for the day', await p.locator('.hud.rate').count() === 0);
+  await p.evaluate(() => { setOpen('fuel-doc', true); render(); });
+  const sum = await txt('.sumtext');
+  ok('doctor summary has how it worked and what you noticed', sum.includes('How it worked (1 day rated): well 1, okay 0, not much 0.') && sum.includes('Noticed: appetite down (1).'), sum);
+  // bedtime caffeine (no sleep logged → 11 pm from settings)
+  await p.evaluate(() => { S.fuel.entries.push({ id: 'c1', type: 'caffeine', item: 'Coffee', mg: 96, at: Date.now() - 6 * 3600e3 }); save(); render(); });
+  const bc = await txt('.bedcaf');
+  ok('bedtime caffeine line with a one-more preview', /^At bedtime \(~11:00 pm\): ~\d+ mg/.test(bc) && bc.includes('One more 96 mg drink now: ~'), bc);
+  const nums = await p.evaluate(() => { const bed = bedTs(); return [Math.round(cafAt(bed)), Math.round(cafAt(bed) + cafDose(96, (bed - Date.now()) / 36e5))]; });
+  ok('numbers match the model', bc.includes('~' + nums[0] + ' mg') && bc.includes('~' + nums[1] + ' mg at bedtime'), JSON.stringify(nums) + ' ' + bc);
+  // refill warning
+  await p.evaluate(() => { myMeds()[0].pickup = '2026-11-05'; save(); render(); });
+  ok('5 days left: amber, time to refill', (await txt('.mymed .mmr')).startsWith('5 days left') && await p.locator('.mymed .mmr.warn').count() === 1 && (await txt('.mymed .mmr')).includes('time to refill'), await txt('.mymed .mmr'));
+  await p.evaluate(() => { myMeds()[0].pickup = '2026-11-01'; save(); go('home'); });
+  await p.waitForTimeout(200);
+  ok('Home tile: refill comes first at 1 day left', (await p.locator('.t-fuel .pts').textContent()) === 'Refill Concerta: 1 day left', await p.locator('.t-fuel .pts').textContent());
+  await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
+  await p.click('.mymed button:has-text("Picked up")'); await p.waitForTimeout(200);
+  ok('Picked up restarts the countdown', (await txt('.mymed .mmr')).startsWith('30 days left'));
+  // guide
+  await p.click('button:has-text("Med guide")'); await p.waitForTimeout(300);
+  const heads = await p.locator('#app .sec .sl').allTextContents();
+  ok('guide: your med first, then stimulants and non-stimulants', heads.join('|') === 'Your med|Stimulants|Non-stimulants', heads.join('|'));
+  ok('11 meds, yours open and on top', await p.locator('.gcard').count() === 11 && (await txt('.gcard summary b')) === 'Concerta' && await p.locator('.gcard details[open]').count() === 1);
+  ok('card shows type and timing', (await txt('.gcard summary span')) === 'Stimulant · methylphenidate · Kicks in after about 1.5 hours. Lasts 10 to 12 hours.', await txt('.gcard summary span'));
+  const strat = p.locator('.gcard', { hasText: 'Strattera' });
+  await strat.locator('summary').click();
+  ok('non-stimulant timing and missed-dose rule', (await strat.textContent()).includes('Builds up over 1 to 4 weeks') && (await strat.textContent()).includes('don’t go over your total daily dose in 24 hours'));
+  ok('help card present', (await txt('.ghelp')).includes('Call 911'));
+  ok('guide fits 360 px', await p.evaluate(() => document.getElementById('app').scrollWidth <= innerWidth));
+  await p.screenshot({ path: OUT + '/v53-guide.png', fullPage: false });
+  await p.goBack(); await p.waitForTimeout(300);
+  ok('back returns to Fuel', (await txt('.phead .ttl')) === 'Fuel');
+  ok('Fuel fits 360 px', await p.evaluate(() => document.getElementById('app').scrollWidth <= innerWidth));
+  await p.screenshot({ path: OUT + '/v53-fuel.png' });
+
+  // A call must on screen at 360
+  await p.evaluate(() => { S.musts = [{ day: today(), text: 'Call the clinic', why: '$50/mo', doneAt: null, setAt: Date.now(), kind: 'call', phone: '1-800-555-0123', open: '09:00', close: '17:00', weekdays: true, ready: 'Health card\nReferral letter', notes: 'Ref 4471' }]; save(); go('home'); });
+  await T('2026-11-30T14:00:00');
+  ok('Home fits 360 px with a call must', await p.evaluate(() => document.getElementById('app').scrollWidth <= innerWidth));
+  await p.screenshot({ path: OUT + '/v53-home.png' });
+  await p.click('.must .mdone'); await p.waitForTimeout(500);
+  ok('done call must keeps the notes visible', (await txt('.must .mnotes')) === 'Ref 4471' && await p.locator('.must a.callbtn').count() === 0);
+
+  // patch notes
+  await p.evaluate(() => { S.seenVersion = '5.2'; save(); render(); });
+  const V = await p.evaluate(() => VERSION);
+  ok('Updated to line shows the current version', (await txt('.updated')).includes('Updated to V' + V));
+  await p.click('.brandline .ver'); await p.waitForTimeout(200);
+  ok('notes start with the current version', (await p.locator('.note-card .nv').first().textContent()) === 'V' + V);
+
+  ok('no page errors', errs.length === 0, errs.join(' / '));
+  console.log(R.join('\n')); console.log(R.filter(r => r.startsWith('PASS')).length + '/' + R.length);
+  await b.close();
+})();

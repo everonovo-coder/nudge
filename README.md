@@ -32,7 +32,11 @@ Not in the local app, because they ran on Claude: Null, the weekly usage bar, an
 | `pages/fuel.js` | Fuel, with the medication timing table and its sources. |
 | `pages/health.js` | Health. |
 | `pages/balance.js` | Balance and the game shelf. |
+| `pages/meds.js` | My meds, how each dose worked, and the med guide (part of Fuel). |
 | `pages/more.js` | Backup: save, share, restore, storage. |
+| `pages/notes.js` | Patch notes: tap the version next to the title on Home. |
+| `pages/claude.js` | Send to Claude: the update you paste into your ADHD project. |
+| `tests/` | Automated checks. Run `bash tests/run.sh`. |
 | `manifest.webmanifest`, `sw.js`, `icons/`, `fonts/` | Let it install and open offline. Fonts are IBM Plex (OFL licence in `fonts/OFL.txt`). |
 
 ## Your data stays on the phone
@@ -48,3 +52,7 @@ Home → **Backup** (at the bottom). Save a backup to Downloads, share it to Goo
 ## Change it
 
 Edit a file on github.com with the pencil icon, then **Commit changes**. The phone picks up the change the next time you open Nudge online; if it doesn't, close Nudge fully and open it again. If you add a file, also add it to the list at the top of `sw.js`.
+
+## Changing it with Claude
+
+`CLAUDE.md` explains how the app is built and released, for any Claude Code session working on this repository. Start a new session on this repository for each batch of changes; it runs the tests before anything goes live.
