@@ -3,14 +3,14 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '4.8';
+const VERSION = '5.0';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
   drinks: [{ name: 'Coffee, brewed (1 cup)', mg: 96 }], caffeineHalfLifeHours: 5, caffeineLimit: 400, gaugeMax: 500, feltBelow: 87,
   sleepGoalHours: [7, 9], quickMoves: [{ type: 'Walk', minutes: 10 }], moveTypes: ['Walk', 'Workout', 'Stretch', 'Bike', 'Sport', 'Other'],
   currency: 'CAD', salesTax: 13, goalCategories: ['Needs', 'Tools', 'Fun'], gamePlatforms: ['PS3', 'Wii', 'Switch'],
-  backupEveryDays: 7, minRestMinutes: 15,
+  backupEveryDays: 7, minRestMinutes: 15, planFrom: 18, reminderHour: 9,
 };
 for (const k in CONFIG_DEFAULTS) if (CONFIG[k] === undefined || CONFIG[k] === null) CONFIG[k] = CONFIG_DEFAULTS[k];
 const KEY = 'nudge-local-v1';   // same key as version 1, so your data carries on
@@ -387,6 +387,10 @@ const THEME_BG = { home: '#070c12', fuel: '#170b04', health: '#140709', balance:
 const ICONS = {
   moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   sun: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
+  balance: 'M4 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l11-3v3M16 13h1',
+  fuel: 'M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3',
+  health: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  stuck: 'M4 19h4v-4h4v-4h4V7h4',
 };
 const icon = name => sv('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICONS[name] }));
 function go(page) {

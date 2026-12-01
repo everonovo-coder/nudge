@@ -53,6 +53,10 @@ const CONFIG = {
   goalCategories: ['Needs', 'Tools', 'Fun'],
   gamePlatforms: ['PS3', 'Wii', 'Switch'],
 
+  // ── Home ────────────────────────────────────────────────
+  planFrom: 18,         // "Plan tomorrow" shows on Home from this hour (24-hour clock)
+  reminderHour: 9,      // calendar reminders for dated items go off at this hour that day
+
   // ── Other ───────────────────────────────────────────────
   backupEveryDays: 7,   // show a backup reminder after this many days
   minRestMinutes: 15,   // rest shorter than this isn't logged

@@ -315,8 +315,20 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .must .mdone{margin-top:4px}
 .must .mdone:disabled{background:var(--raise2);border-color:var(--line2);color:var(--fg2);opacity:1}
 .tiles4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ptile{display:flex;align-items:center;justify-content:space-between;min-height:62px;padding:0 18px;border-radius:18px;border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 12%,var(--raise));font:600 17px var(--sans);color:var(--fg);transition:transform .12s}
+.ptile{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;min-height:84px;padding:12px 16px;text-align:left;border-radius:18px;border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 12%,var(--raise));font:600 17px var(--sans);color:var(--fg);transition:transform .12s}
 .ptile b{color:var(--pc);font-weight:400}
+.ptile .pth{display:flex;align-items:center;gap:8px}
+.ptile .pth svg{width:20px;height:20px;flex:0 0 auto;color:var(--pc)}
+.ptile .pth b{margin-left:auto}
+.ptile .pts{font:400 14px/1.3 var(--sans);color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hdate{margin:-12px 0 -2px;font-size:15px;color:var(--muted)}
+.nextup{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line2)}
+.nextup .nt{color:var(--fg);font-weight:500;overflow-wrap:anywhere}
+.plan{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;color:var(--fg2);border-color:var(--accent-line);background:radial-gradient(120% 120% at 100% 0,rgba(201,176,255,.12),transparent 60%),var(--raise)}
+.plan .pt{font:600 18px var(--sans);color:var(--fg)}
+.plan .pe{font-size:14px;color:var(--accent)}
+.plan.set{border-color:var(--line)}
+.item .val.past{color:var(--muted)}
 .ptile:active{transform:scale(.97)}
 .t-balance{--pc:#6fc79a}.t-fuel{--pc:#ff9a45}.t-health{--pc:#e391a7}.t-stuck{--pc:#5cc8b0}
 .listsec{gap:4px}
@@ -379,15 +391,15 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=4.8"></script>
-<script src="core.js?v=4.8"></script>
-<script src="pages/home.js?v=4.8"></script>
-<script src="pages/stuck.js?v=4.8"></script>
-<script src="pages/rest.js?v=4.8"></script>
-<script src="pages/fuel.js?v=4.8"></script>
-<script src="pages/health.js?v=4.8"></script>
-<script src="pages/balance.js?v=4.8"></script>
-<script src="pages/more.js?v=4.8"></script>
+<script src="settings.js?v=5.0"></script>
+<script src="core.js?v=5.0"></script>
+<script src="pages/home.js?v=5.0"></script>
+<script src="pages/stuck.js?v=5.0"></script>
+<script src="pages/rest.js?v=5.0"></script>
+<script src="pages/fuel.js?v=5.0"></script>
+<script src="pages/health.js?v=5.0"></script>
+<script src="pages/balance.js?v=5.0"></script>
+<script src="pages/more.js?v=5.0"></script>
 <script>boot();</script>
 </body>
 </html>
