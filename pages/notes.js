@@ -5,6 +5,12 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.12', date: 'Dec 1', items: [
+    'Fuel: your meds lead Right now, with Took it, how far through today’s dose you are, and the refill countdown. Caffeine comes after, smaller.',
+    'Caffeine is labelled: mg in body on the gauge, Caffeine today on the bar.',
+    'One chart instead of two. The Timeline sits right under Right now: caffeine solid up to now and dashed after, bedtime with what’s left, your meds and when caffeine is felt. +1 drink is on it.',
+    'Caffeine felt is shown one way only, the green band, so the times agree.',
+  ] },
   { v: '5.11', date: 'Dec 1', items: [
     'Fuel: tap anything in Today to change what it was, how much and when, or to delete it. Undo puts it back.',
     'If it’s one of your usuals, tick Change my usual too to fix the usual at the same time.',
