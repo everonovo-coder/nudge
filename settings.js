@@ -46,6 +46,17 @@ const CONFIG = {
     { type: 'Workout', minutes: 30 },
   ],
   moveTypes: ['Walk', 'Workout', 'Stretch', 'Bike', 'Sport', 'Other'],
+  // Quick resets on Health: one small move with a countdown. gentle: also offered late at night.
+  resets: [
+    { text: 'Stand up and stretch', minutes: 2, type: 'Stretch', gentle: true },
+    { text: 'Shake out your arms and legs', minutes: 1, type: 'Other', gentle: true },
+    { text: 'Slow neck and shoulder rolls', minutes: 2, type: 'Stretch', gentle: true },
+    { text: 'Walk around your home', minutes: 3, type: 'Walk', gentle: true },
+    { text: 'Step outside for some air', minutes: 3, type: 'Walk' },
+    { text: 'Walk to the end of the street and back', minutes: 5, type: 'Walk' },
+    { text: 'Go up and down the stairs', minutes: 3, type: 'Other' },
+    { text: '10 squats or wall push-ups', minutes: 2, type: 'Workout' },
+  ],
 
   // ── Balance ─────────────────────────────────────────────
   currency: 'CAD',

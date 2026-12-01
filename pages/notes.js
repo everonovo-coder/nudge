@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.8', date: 'Dec 1', items: [
+    'Movement on Health: tap Start moving when you start and Done when you stop. It times itself, then one tap says what it was.',
+    'Stuck? Quick reset: one small move with a countdown, like a stretch or a short walk. Tap Another for a different one. Late at night it only offers gentle ones.',
+    'Already moved? Log it still has the quick picks and the form. Tap any move to change its type, minutes or time, or to delete it.',
+  ] },
   { v: '5.7', date: 'Dec 1', items: [
     'Balance: tap an entry to change its amount, date, In or Out, stream, tag or note, or to delete it.',
     'Tags: pick one when you log money (Food, Bills, Transport, Games, or a new one of your own). A sold game can have one too.',
