@@ -9,7 +9,7 @@ PAGES.backup = {
     const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] }));
     const standalone = matchMedia('(display-mode: standalone)').matches;
     const counts = [
-      S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', S.rests.length + ' nights',
+      S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', nightSleeps().length + ' nights',
       S.health.entries.filter(e => e.kind === 'move').length + ' moves', S.money.entries.length + ' money entries', S.money.games.length + ' games',
     ];
     return [
@@ -26,7 +26,7 @@ PAGES.backup = {
         h('p', { class: 'small', text: 'On this phone: ' + counts.join(' · ') + '.' })),
       !standalone && sec('m-home', 'Home screen', () => UI.installEvt
         ? h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: install }, 'Add to home screen'))
-        : h('p', { text: 'Samsung Internet: menu ≡ → Add page to → Home screen. Chrome: menu ⋮ → Add to home screen.' }), { fold: false }),
+        : h('p', { text: 'Firefox or Chrome: open the menu ⋮ and pick the Home screen option. Samsung Internet: menu ≡ → Add page to → Home screen.' }), { fold: false }),
       sec('m-claude', 'Your ADHD project', () => h('div', { class: 'blk' },
         h('p', { class: 'small', text: 'Send to Claude copies a short update (no money) to paste into your project. The project sends musts, items and meds back as add links: open one, or paste it below.' }),
         h('button', { class: 'btn wide', type: 'button', onclick: openClaude }, 'Send to Claude')), { open: true }),
@@ -65,18 +65,21 @@ async function share() {
   render();
 }
 async function restore(f) {
+  let s;
   try {
-    const s = JSON.parse(await f.text());
+    s = JSON.parse(await f.text());
     if (!s || !(s.v === 1 || s.v === 2) || !Array.isArray(s.musts)) throw new Error('not a backup');
-    const when = s.lastBackup ? ' from ' + dayLabel(dayKey(s.lastBackup)) : '';
-    if (!confirm('Replace everything on this device with the backup' + when + '?')) return;
-    const seen = S.seenVersion;
-    S = upgrade(s); S.seenVersion = seen; commit(); toast('Backup restored.');
-  } catch (e) { toast('That file isn’t a Nudge backup.'); }
+  } catch (e) { toast('That file isn’t a Nudge backup.'); return; }
+  const when = s.lastBackup ? ' from ' + dayLabel(dayKey(s.lastBackup)) : '';
+  confirmSheet('Restore', 'Replace everything on this device with the backup' + when + '?', 'Replace with the backup', () => {
+    try {
+      const seen = S.seenVersion;
+      S = upgrade(s); S.seenVersion = seen; commit(); toast('Backup restored.');
+    } catch (e) { toast('That file isn’t a Nudge backup.'); }
+  });
 }
 function eraseAll() {
-  if (!confirm('Erase all Nudge data on this device? This can’t be undone unless you have a backup.')) return;
-  S = fresh(); commit(); toast('Erased.');
+  confirmSheet('Erase all data', 'Erase all Nudge data on this device? This can’t be undone unless you have a backup.', 'Erase everything', () => { S = fresh(); commit(); toast('Erased.'); }, true);
 }
 async function install() {
   const e = UI.installEvt; if (!e) return;

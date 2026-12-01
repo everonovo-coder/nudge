@@ -29,17 +29,8 @@ function refillText(r) {
   return (r.left === 1 ? '1 day' : r.left + ' days') + ' left · runs out ' + dayLabel(r.runOut) + (r.soon ? ' · time to refill' : '');
 }
 
-/* ── My meds, on Fuel ────────────────────────────────────── */
-function myMedsBlock() {
-  const meds = myMeds();
-  const guide = h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›');
-  if (!meds.length) return h('div', { class: 'card' },
-    h('p', { class: 'small', text: 'Add your med for one-tap logging, a daily reminder in your calendar and a refill countdown.' }),
-    h('button', { class: 'btn primary wide', type: 'button', onclick: () => editMed(null) }, 'Add my med'), guide);
-  return h('div', { class: 'card mymeds' }, meds.map(medCard),
-    h('div', { class: 'qhead' }, guide, h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, '+ Add another')));
-}
-function medCard(med) {
+/* ── My meds, in Fuel's Right now ───────────────────────── */
+function medCard(med, rate) {
   const t = takenToday(med), r = refillOf(med), st = t && medState(t);
   const take = e => { pop(e.currentTarget); logEntry({ type: 'medication', item: med.item, dose: med.dose || null, at: logTime() }); };
   return h('div', { class: 'mymed' },
@@ -53,7 +44,8 @@ function medCard(med) {
     st && h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
     r && h('div', { class: 'frow' },
       h('span', { class: 'mmr' + (r.soon ? ' warn' : ''), text: refillText(r) }),
-      h('button', { class: 'link acc fixed', type: 'button', onclick: () => pickedUp(med) }, 'Picked up')));
+      h('button', { class: 'link acc fixed', type: 'button', onclick: () => pickedUp(med) }, 'Picked up')),
+    t && rate === t && rateRow(t));
 }
 function pickedUp(med) {
   const prev = med.pickup;
@@ -69,7 +61,7 @@ function editMed(med) {
       [{ v: '', l: 'Choose one' }].concat(known, [{ v: '__other', l: 'Other' }]), isOther ? '__other' : E.item);
     sel.addEventListener('change', () => { E.item = sel.value; refresh(); });
     const other = isOther ? field({ 'data-keep': 'mm-name', placeholder: 'Medication name', maxlength: 60, value: med && !known.includes(med.item) ? med.item : '', 'aria-label': 'Medication name' }) : null;
-    const dose = field({ 'data-keep': 'mm-dose', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Dose in mg (optional)', value: med && med.dose ? med.dose : '', 'aria-label': 'Dose in mg' });
+    const dose = field({ 'data-keep': 'mm-dose', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'optional', value: med && med.dose ? med.dose : '', 'aria-label': 'Dose in mg' });
     const tm = field({ 'data-keep': 'mm-time', type: 'time', value: (med && med.time) || '', 'aria-label': 'Usual time' });
     const sup = field({ 'data-keep': 'mm-supply', type: 'number', inputmode: 'numeric', min: 1, step: 1, placeholder: '30', value: med && med.supply ? med.supply : '', 'aria-label': 'Days each fill lasts' });
     const pk = field({ 'data-keep': 'mm-pickup', type: 'date', value: (med && med.pickup) || keyOf(new Date()), max: keyOf(new Date()), 'aria-label': 'Last picked up' });
@@ -83,20 +75,21 @@ function editMed(med) {
       return m;
     };
     return h('div', { class: 'form' },
-      sel, other, dose,
-      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Usually at' }), tm),
-      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Each fill lasts' }), sup, h('span', { class: 'lbl fixed', text: 'days' })),
-      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Last picked up' }), pk),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Med' }), sel), other,
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Dose mg' }), dose),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Usual time' }), tm),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Fill lasts' }), sup, h('span', { class: 'lbl fixed', text: 'days' })),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Picked up' }), pk),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => { if (keep()) { commit(); closeSheet(); toast('Saved.'); } } }, 'Save'),
       h('span', { class: 'k', style: 'margin-top:6px', text: 'Reminders in your calendar' }),
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn', type: 'button', onclick: () => { const m = keep(); if (!m) return; if (!m.time) { toast('Set the usual time first.'); return; } commit(); doseReminder(m); } }, 'Daily dose'),
         h('button', { class: 'btn', type: 'button', onclick: () => { const m = keep(); if (!m) return; if (!refillOf(m)) { toast('Set how many days each fill lasts first.'); return; } commit(); refillReminder(m); } }, 'Refill')),
       h('p', { class: 'small', text: 'Your calendar does the reminding, so it works with Nudge closed.' }),
-      med && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
-        if (!confirm('Remove ' + shortName(med.item) + ' from My meds? Your logs stay.')) return;
-        S.fuel.meds = myMeds().filter(x => x !== med); commit(); closeSheet();
-      } }, 'Remove'));
+      med && myMeds().includes(med) && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+        const all = myMeds(), i = all.indexOf(med); all.splice(i, 1); commit(); closeSheet();
+        toast('Deleted. Your logs stay.', () => { all.splice(i, 0, med); commit(); });
+      } }, 'Delete'));
   });
 }
 // A repeating daily event at your usual time.
@@ -111,26 +104,28 @@ function refillReminder(m) {
 }
 
 /* ── How did it work today ───────────────────────────────── */
-// A few hours after a dose, one tap. It feeds the doctor summary.
-function rateCard(k) {
+// A few hours after a dose, one tap, inside that dose's card on Fuel. It feeds the doctor summary,
+// and can be changed later from the dose's Edit entry sheet.
+function rateTarget(k) {
   const now = Date.now();
   const todays = S.fuel.entries.filter(e => e.type === 'medication' && dayKey(e.at) === k);
   if (todays.some(e => e.rated)) return null;
-  const e = todays.filter(x => now - x.at >= 3 * 3600e3).sort((a, b) => b.at - a.at)[0];
-  if (!e) return null;
+  return todays.filter(x => now - x.at >= 3 * 3600e3).sort((a, b) => b.at - a.at)[0] || null;
+}
+function rateRow(e, named) {
   const fx = e.effects || [];
-  return hud('rate',
-    h('span', { class: 'k', text: 'How did ' + shortName(e.item) + ' work today?' }),
-    seg(RATINGS, e.rating || null, v => { e.rating = v; commit(); }),
+  return h('div', { class: 'rate' },
+    h('span', { class: 'k', text: named ? 'How did ' + shortName(e.item) + ' work today?' : 'How did it work today?' }),
+    seg(RATINGS, e.rating || null, v => { e.rating = v; commit(); }, 'sm'),
     e.rating && [
       h('span', { class: 'k', text: 'Anything you noticed? Tap any.' }),
       h('div', { class: 'chips' }, EFFECTS.map(x => chip(x, () => {
         e.effects = fx.includes(x) ? fx.filter(y => y !== x) : fx.concat(x); commit();
-      }, { cls: fx.includes(x) ? 'acc' : null, aria: (fx.includes(x) ? 'Remove ' : 'Add ') + x })))],
+      }, { cls: fx.includes(x) ? 'acc' : null, aria: (fx.includes(x) ? 'Unmark ' : 'Mark ') + x })))],
     h('div', { class: 'row-btns' },
       e.rating
         ? h('button', { class: 'btn primary', type: 'button', onclick: () => { e.rated = true; commit(); toast('Saved for your doctor summary.'); } }, 'Done')
-        : h('button', { class: 'btn ghost', type: 'button', onclick: () => { e.rated = true; commit(); } }, 'Skip today')));
+        : h('button', { class: 'link', type: 'button', style: 'min-height:36px;padding:0', onclick: () => { e.rated = true; commit(); } }, 'Skip today')));
 }
 
 /* ── Caffeine at bedtime ─────────────────────────────────── */
@@ -145,7 +140,7 @@ function bedTs(now = Date.now()) {
 /* ── The Fuel tile on Home ───────────────────────────────── */
 function fuelTile(now = Date.now()) {
   const meds = myMeds();
-  const due = meds.map(m => ({ m, r: refillOf(m) })).filter(x => x.r && x.r.left <= 3).sort((a, b) => a.r.left - b.r.left)[0];
+  const due = meds.map(m => ({ m, r: refillOf(m) })).filter(x => x.r && x.r.soon).sort((a, b) => a.r.left - b.r.left)[0];
   if (due) return 'Refill ' + shortName(due.m.item) + ': ' + (due.r.left > 0 ? due.r.left + (due.r.left === 1 ? ' day' : ' days') + ' left' : 'out');
   const a = activeMeds(now).sort((x, y) => y.e.at - x.e.at)[0];
   if (a) {
@@ -247,7 +242,7 @@ PAGES.medguide = {
         h('ul', { class: 'notes' },
           h('li', { text: 'Eat before your morning dose. Stimulants often take your appetite until they wear off.' }),
           h('li', { text: 'Plan a real meal for when it wears off; that’s when hunger comes back.' }),
-          h('li', { text: 'Same time every day. A daily reminder in your calendar helps (My meds on Fuel).' }),
+          h('li', { text: 'Same time every day. A daily reminder in your calendar helps (tap Edit on your med on Fuel).' }),
           h('li', { text: 'Caffeine stacks with stimulants: more jitters, a faster heart. Fuel shows both on one timeline.' }),
           h('li', { text: 'Rate how it worked a few times a week. The doctor summary on Fuel turns that into notes for your appointment.' }),
           h('li', { text: 'Changing the dose, the timing or the med is a decision for your prescriber.' }))),

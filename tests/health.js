@@ -27,7 +27,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   ok('each night is filed under the day you went to bed', filed === '2026-11-28 8h, 2026-11-29 7h 30m, 2026-11-30 8h', filed);
   ok('the chart ends at last night (Monday)', await p.evaluate(() => { const ns = recentNights(14); return ns.length === 14 && ns[13].k === '2026-11-30'; }));
   ok('last night in the hero: 11 pm to 7 am', (await p.locator('.hud .tfix').allTextContents()).join(' ') === '11:00 pm 7:00 am', await p.textContent('.hud'));
-  ok('Last 7 days on Fuel lines sleep up with the day you went to bed', await p.evaluate(() => nights(7).find(n => n.k === '2026-11-30').ms === 8 * 3600e3 && !nights(7).find(n => n.k === '2026-12-01').ms));
+  ok('nights line up with the day you went to bed', await p.evaluate(() => nights(7).find(n => n.k === '2026-11-30').ms === 8 * 3600e3 && !nights(7).find(n => n.k === '2026-12-01').ms));
   await bars().nth(13).click();
   ok('tap a bar: the night and its times', (await readout()) === 'Mon Nov 30 night · 8h · 11:00 pm → 7:00 am', await readout());
 
@@ -61,7 +61,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await p.screenshot({ path: OUT + '/health-edit.png' });
 
   // Delete, then Undo
-  await p.click('.sheet button:has-text("Delete night")'); await p.waitForTimeout(300);
+  await p.click('.sheet button:has-text("Delete")'); await p.waitForTimeout(300);
   s = await st();
   ok('Delete night removes it', s.rests.length === 3 && !s.rests.some(r => r.start === ET('2026-12-01T00:30')) && (await p.evaluate(() => nightRest('2026-11-30') || null)) === null);
   await p.click('#toast button:has-text("Undo")'); await p.waitForTimeout(200);

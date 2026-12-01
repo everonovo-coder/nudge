@@ -5,6 +5,15 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.13', date: 'Dec 1', items: [
+    'Fixes: a time you pick with At on Fuel is for one log only, and Fuel always opens on now. An afternoon or evening rest isn’t counted as last night, and a night you woke up in counts in full. The must’s Opens and Closes each have their own line.',
+    'Past days: on Fuel, the list under Log follows the chart, so Prev reaches yesterday’s drinks and doses to fix them. On Health, tap a day on Movement · 7 days to see and change its moves.',
+    'How did it work now sits inside your med’s card, and you can change the rating later from the dose’s Edit entry.',
+    'A must marked done by mistake has Not done. Goals, streams and games: tap one to change it, Delete is inside, Undo after. Renaming a stream moves its entries too. Goals show their category and date. Entries past the first 60 are under Show more.',
+    'Caffeine is orange everywhere on Fuel, and your meds sit on top of the chart, as on the page. Movement · 7 days has a scale like Sleep.',
+    'Charts and bars build up when a page opens, then stay still. Home tiles have a small picture each: your dose, last night against your sleep goal, goals covered, and the Stuck steps.',
+    'Less repeated: Fuel’s Last 7 days is gone, Recent leaves out your own meds, and Status lost its old Pages row. Sheets read the same everywhere, and pop-up boxes are now sheets.',
+  ] },
   { v: '5.12', date: 'Dec 1', items: [
     'Fuel: your meds lead Right now, with Took it, how far through today’s dose you are, and the refill countdown. Caffeine comes after, smaller.',
     'Caffeine is labelled: mg in body on the gauge, Caffeine today on the bar.',

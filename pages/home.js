@@ -69,7 +69,8 @@ PAGES.home = {
       h('div', { class: 'tiles4' }, [['balance', 'Balance'], ['fuel', 'Fuel'], ['health', 'Health'], ['stuck', 'Stuck']].map(([id, label]) =>
         h('button', { class: 'ptile t-' + id, type: 'button', onclick: () => go(id) },
           h('span', { class: 'pth' }, icon(id), h('span', { text: label }), h('b', { 'aria-hidden': 'true', text: '\u2192' })),
-          h('span', { class: 'pts', text: tileStatus(id) })))),
+          h('span', { class: 'pts', text: tileStatus(id) }),
+          tileViz(id)))),
       listSection('today', 'Today'),
       listSection('coming', 'Coming up'),
       doneSection(),
@@ -88,9 +89,33 @@ function tileStatus(id) {
     if (id === 'balance') { const st = moneyState(); return st.start ? money(st.spendable) + ' to spend' : 'Set your balance'; }
     if (id === 'fuel') return fuelTile(now);
     if (id === 'health') { if (S.health.moving) return 'Moving · ' + dur(Date.now() - S.health.moving.since); const n = lastNight(); return n.ms ? 'Slept ' + dur(n.ms) : 'Last night not logged'; }
-    if (id === 'stuck') return 'Step ' + (clamp(S.notes.stuckStep || 0, 0, 6) + 1) + ' of 7';
+    if (id === 'stuck') return STEPS[clamp(S.notes.stuckStep || 0, 0, STEPS.length - 1)][0];
   } catch (e) {}
   return '';
+}
+// A small picture per tile: how far through today's dose (or caffeine against the day's limit),
+// last night against the sleep goal, how much of your goals Spendable covers, and the Stuck steps.
+function tileViz(id) {
+  const bar = (pct, cls, extra) => h('span', { class: 'tviz' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' },
+    h('i', { style: 'width:' + clamp(pct, 0, 100).toFixed(1) + '%' }), extra);
+  try {
+    if (id === 'fuel') {
+      const a = activeMeds(Date.now()).sort((x, y) => y.e.at - x.e.at)[0], st = a && medState(a.e);
+      if (st) return bar(st.pct, 'med');
+      const had = sum(entriesOn(today()).filter(e => e.type === 'caffeine'), e => e.mg || 0);
+      return bar(had / CONFIG.caffeineLimit * 100, 'caf');
+    }
+    if (id === 'health') {
+      const n = lastNight(), [g0, g1] = CONFIG.sleepGoalHours, x = hr => (hr / 12) * 100;
+      return bar(n.ms / 36e5 / 12 * 100, 'sleep', h('b', { style: 'left:' + x(g0).toFixed(1) + '%;width:' + (x(g1) - x(g0)).toFixed(1) + '%' }));
+    }
+    if (id === 'balance') { const st = moneyState(); return bar(st.share == null ? 0 : st.share, 'goals'); }
+    if (id === 'stuck') {
+      const n = clamp(S.notes.stuckStep || 0, 0, STEPS.length - 1);
+      return h('span', { class: 'tdots', 'aria-hidden': 'true' }, STEPS.map((x, i) => h('i', { class: i <= n ? 'on' : null, style: '--i:' + i })));
+    }
+  } catch (e) {}
+  return null;
 }
 
 /* ── Must ─────────────────────────────────────────────────── */
@@ -135,7 +160,10 @@ function mustCard(k) {
       h('span', { class: 'k', text: 'Must \u00b7 ' + weekday(k) }),
       !done && h('span', { class: 'mlinks' },
         h('button', { class: 'link', type: 'button', onclick: () => remindMust(m) }, m.remindAt && m.remindAt > now ? 'Reminder ' + time12(m.remindAt) : 'Remind me'),
-        h('button', { class: 'link', type: 'button', onclick: () => { UI.editMust = true; render(); } }, 'Edit'))),
+        h('button', { class: 'link', type: 'button', onclick: () => { UI.editMust = true; render(); } }, 'Edit')),
+      // Marked done by mistake: this takes it back any time that day.
+      done && h('span', { class: 'mlinks' },
+        h('button', { class: 'link', type: 'button', onclick: () => { const at = m.doneAt; m.doneAt = null; commit(); toast('Marked not done.', () => { m.doneAt = at; commit(); }); } }, 'Not done'))),
     pay && h('p', { class: 'pay' }, pay[0], pay[1] && h('small', { text: pay[1] })),
     h('p', { class: 'task', text: m.text }),
     !done && m.kind === 'call' && callBlock(m, k, now),
@@ -192,10 +220,13 @@ function notesField(m, done) {
   return t;
 }
 // Closed for the day: the must moves to the next day they're open, and is that day's must.
-function moveMust(m, day) {
+function moveMust(m, day, sure) {
   const there = mustFor(day);
+  if (there && !sure) {
+    confirmSheet('Move the must', dayWord(day).replace(/^t/, 'T') + ' already has a must (\u201c' + there.text + '\u201d). Use this one instead? The other goes on Today.', 'Use this one', () => moveMust(m, day, true));
+    return;
+  }
   if (there) {
-    if (!confirm(dayWord(day).replace(/^t/, 'T') + ' already has a must (\u201c' + there.text + '\u201d). Use this one instead? The other goes on Today.')) return;
     S.items.unshift({ id: uid(), text: there.text, value: there.why || '', list: 'today', doneAt: null, created: Date.now() });
     S.musts = S.musts.filter(x => x !== there);
   }
@@ -234,11 +265,14 @@ function carryCandidate(k) {
   return prev && !prev.doneAt && !prev.movedTo ? prev : null;
 }
 // Make a list item the must for a day. A must already there (not done) goes back on Today.
-function makeMust(it, day) {
+function makeMust(it, day, sure) {
   const k = day || today(), m = mustFor(k);
   if (m && m.doneAt) { toast('Today\u2019s must is already done.'); return false; }
+  if (m && !sure) {
+    confirmSheet('Replace the must', 'Replace the must (\u201c' + m.text + '\u201d)? It goes back on Today.', 'Replace it', () => makeMust(it, day, true));
+    return false;
+  }
   if (m) {
-    if (!confirm('Replace the must (\u201c' + m.text + '\u201d)? It goes back on Today.')) return false;
     S.items.unshift({ id: uid(), text: m.text, value: m.why || '', list: 'today', doneAt: null, created: Date.now() });
     MUST_EXTRA.concat('readyDone', 'remindAt').forEach(f => delete m[f]);
     Object.assign(m, { text: it.text, why: it.value && /[$\d]/.test(it.value) ? it.value : '' });
@@ -292,14 +326,15 @@ function mustForm(m, k) {
     h('form', { class: 'form', novalidate: true, onsubmit: set }, t, w,
       seg([{ v: 'task', l: 'Task' }, { v: 'call', l: 'Call' }, { v: 'form', l: 'Form' }], kind, v => { UI.mustKind = v; render(); }),
       kind === 'call' && [ph,
-        h('div', { class: 'frow hours' }, h('span', { class: 'lbl fixed', text: 'Open' }), op, h('span', { class: 'lbl fixed', text: 'to' }), cl),
+        h('div', { class: 'frow hours' }, h('span', { class: 'lbl fixed', text: 'Opens' }), op),
+        h('div', { class: 'frow hours' }, h('span', { class: 'lbl fixed', text: 'Closes' }), cl),
         h('label', { class: 'check' }, wk, 'Weekdays only'), rd],
       kind === 'form' && [ln, rd],
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn primary', type: 'submit' }, m ? 'Save' : 'Set'),
         m && h('button', { class: 'btn ghost', type: 'button', onclick: () => {
-          if (!confirm('Clear today\u2019s must?')) return;
-          S.musts = S.musts.filter(x => x !== m); clear(); UI.editMust = false; commit();
+          const all = S.musts, i = all.indexOf(m); all.splice(i, 1); clear(); UI.editMust = false; commit();
+          toast('Must cleared.', () => { all.splice(i, 0, m); commit(); });
         } }, 'Clear'))),
     picks.length > 0 && [h('span', { class: 'k', text: 'Or pick one from your list' }),
       h('div', { class: 'chips' }, picks.map(it => chip(it.text, () => makeMust(it, k), { sub: it.date ? dateLabel(it.date) : it.value || '' })))]);
@@ -397,9 +432,9 @@ function itemRow(it) {
 // Tap an item: edit it, date it, make it the must, add it to your calendar.
 function openItem(it) {
   const ui = UI.item = { list: it.list };
-  formSheet('item', 'Edit', () => {
+  formSheet('item', 'Edit item', () => {
     const t = field({ 'data-keep': 'it-text', value: it.text, maxlength: 140, 'aria-label': 'What' });
-    const v = field({ 'data-keep': 'it-val', value: it.value || '', placeholder: 'Short note (optional)', maxlength: 24, 'aria-label': 'Short note' });
+    const v = field({ 'data-keep': 'it-val', value: it.value || '', placeholder: 'optional', maxlength: 24, 'aria-label': 'Short note' });
     const d = field({ 'data-keep': 'it-date', type: 'date', value: it.date || '', 'aria-label': 'Date (optional)' });
     const keep = () => {
       if (t.value.trim()) it.text = t.value.trim().slice(0, 140);
@@ -408,11 +443,13 @@ function openItem(it) {
       it.list = it.date && it.date > today() ? 'coming' : ui.list;
     };
     return h('div', { class: 'form' },
-      t, h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'When' }), d), v,
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'What' }), t),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'When' }), d),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Note' }), v),
       seg([{ v: 'today', l: 'Today' }, { v: 'coming', l: 'Coming up' }], ui.list, x => { ui.list = x; refresh(); }),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => { keep(); commit(); closeSheet(); } }, 'Save'),
       h('div', { class: 'row-btns' },
-        !it.doneAt && h('button', { class: 'btn', type: 'button', onclick: () => { keep(); closeSheet(); setTimeout(() => makeMust(it), 50); } }, 'Make it the must'),
+        !it.doneAt && h('button', { class: 'btn', type: 'button', onclick: () => { keep(); closeSheet(); setTimeout(() => makeMust(it), 120); } }, 'Make it the must'),
         h('button', { class: 'btn', type: 'button', disabled: d.value || it.date ? null : true, onclick: () => { keep(); save(); addToCalendar(it); } }, 'Add to calendar')),
       h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
         const i = S.items.indexOf(it); S.items.splice(i, 1); commit(); closeSheet();
@@ -492,11 +529,9 @@ PAGES.status = {
         h('span', { class: 'k', text: 'Level' }),
         h('p', { class: 'big' }, countNum(L.n, 'int'), h('small', { text: x.xp + ' XP' })),
         h('div', { class: 'bar' }, h('i', { style: 'width:' + pct.toFixed(1) + '%' })),
-        h('p', { class: 'small', text: (x.xp - L.lo) + ' / ' + (L.hi - L.lo) + ' XP toward Level ' + (L.n + 1) }),
-        h('p', { class: 'small', text: (L.hi - x.xp) + ' XP to Level ' + (L.n + 1) + ' \u00b7 ' + x.done.length + (x.done.length === 1 ? ' must' : ' musts') + ' done' })),
+        h('p', { class: 'small', text: (x.xp - L.lo) + ' / ' + (L.hi - L.lo) + ' XP toward Level ' + (L.n + 1) + ' \u00b7 ' + x.done.length + (x.done.length === 1 ? ' must' : ' musts') + ' done' })),
       h('section', { class: 'card list-card' }, h('div', { class: 'list' },
-        logRow('Days', 'Days with Nudge', String(days)),
-        logRow('Pages', 'Pages', '6'))),
+        logRow('Days', 'Days with Nudge', String(days)))),
       sec('st-xp', 'Where the XP came from', () => h('div', { class: 'blk' },
         h('p', { class: 'note', text: CONFIG.xpPerMust + ' XP each day you tap Mark done on the must, once a day. You started with ' + CONFIG.startXp + ' XP. XP only goes up.' }),
         S.xpCarry > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
