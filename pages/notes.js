@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.11', date: 'Dec 1', items: [
+    'Fuel: tap anything in Today to change what it was, how much and when, or to delete it. Undo puts it back.',
+    'If it’s one of your usuals, tick Change my usual too to fix the usual at the same time.',
+    'My usual: tap Edit, then tap a usual to change its name or amount, or to remove it.',
+  ] },
   { v: '5.10', date: 'Dec 1', items: [
     'Fuel: Right now is mostly pictures now. Beside the gauge, Today shows what you’ve had against 400 mg as a bar that turns red at the limit.',
     'Under it, a curve of caffeine through the day: solid up to now, dashed after. The dotted line is where it stops being felt, with the time it drops under it, and the moon is bedtime with what’s left then.',
