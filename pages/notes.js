@@ -5,9 +5,14 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
-  { v: '5.8', date: 'Dec 1', items: [
+  { v: '5.9', date: 'Dec 1', items: [
     'Balance: + Money in and − Money out sit in the top frame. Each opens Log money with In or Out already picked, and closes when you tap Add.',
     'Setting your balance with Adjust balance no longer resets In and Out. They now count every entry.',
+  ] },
+  { v: '5.8', date: 'Dec 1', items: [
+    'Movement on Health: tap Start moving when you start and Done when you stop. It times itself, then one tap says what it was.',
+    'Stuck? Quick reset: one small move with a countdown, like a stretch or a short walk. Tap Another for a different one. Late at night it only offers gentle ones.',
+    'Already moved? Log it still has the quick picks and the form. Tap any move to change its type, minutes or time, or to delete it.',
   ] },
   { v: '5.7', date: 'Dec 1', items: [
     'Balance: tap an entry to change its amount, date, In or Out, stream, tag or note, or to delete it.',

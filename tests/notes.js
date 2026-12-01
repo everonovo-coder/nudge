@@ -11,15 +11,15 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
 
   // First install: no "Updated" line.
   ok('first install: no Updated line', (await p.locator('.updated').count()) === 0);
-  ok('first install stores the version', await p.evaluate(() => S.seenVersion === VERSION && VERSION === '5.8'));
+  ok('first install stores the version', await p.evaluate(() => S.seenVersion === VERSION && VERSION === '5.9'));
 
   // Tap the version: patch notes, newest first, current marked.
-  ok('version label is a button', (await p.locator('.brandline button.ver').textContent()) === 'V5.8');
+  ok('version label is a button', (await p.locator('.brandline button.ver').textContent()) === 'V5.9');
   await p.click('.brandline .ver'); await p.waitForTimeout(300);
   const vs = await p.locator('.note-card .nv').allTextContents();
-  ok('notes page lists versions newest first', vs[0] === 'V5.8' && vs[1] === 'V5.7' && vs[vs.length - 1] === 'V1.0' && vs.length === 21, vs.join(' '));
-  ok('current version is marked', (await p.locator('.note-card.cur .nv').textContent()) === 'V5.8' && (await p.locator('.note-card.cur .k').textContent()).startsWith('This version'));
-  ok('header says which version you are on', (await p.textContent('#app')).includes('You’re on V5.8'));
+  ok('notes page lists versions newest first', vs[0] === 'V5.9' && vs[1] === 'V5.8' && vs[vs.length - 1] === 'V1.0' && vs.length === 22, vs.join(' '));
+  ok('current version is marked', (await p.locator('.note-card.cur .nv').textContent()) === 'V5.9' && (await p.locator('.note-card.cur .k').textContent()).startsWith('This version'));
+  ok('header says which version you are on', (await p.textContent('#app')).includes('You’re on V5.9'));
   const txt = await p.textContent('#app');
   ok('notes have no add links or email addresses', !/#add=|@[a-z0-9-]+\./i.test(txt));
   await p.goBack(); await p.waitForTimeout(300);
@@ -28,10 +28,10 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
   // An existing user from V5.1 (saved data without seenVersion): Updated line once.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('nudge-local-v1')); delete s.seenVersion; localStorage.setItem('nudge-local-v1', JSON.stringify(s)); });
   await p.reload(); await p.waitForTimeout(300);
-  ok('upgrade from 5.1 shows the Updated line', (await p.locator('.updated').count()) === 1 && (await p.textContent('.updated')).includes('Updated to V5.8'), await p.locator('.updated').count() ? await p.textContent('.updated') : 'none');
+  ok('upgrade from 5.1 shows the Updated line', (await p.locator('.updated').count()) === 1 && (await p.textContent('.updated')).includes('Updated to V5.9'), await p.locator('.updated').count() ? await p.textContent('.updated') : 'none');
   ok('Updated line sits above the must', await p.evaluate(() => { const u = document.querySelector('.updated'), m = document.querySelector('.must'); return !!(u && m && (u.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
   await p.click('.updated .un'); await p.waitForTimeout(300);
-  ok('tapping it opens the notes', (await p.locator('.note-card').count()) === 21);
+  ok('tapping it opens the notes', (await p.locator('.note-card').count()) === 22);
   await p.goBack(); await p.waitForTimeout(300);
   ok('after reading, the line is gone', (await p.locator('.updated').count()) === 0);
   await p.reload(); await p.waitForTimeout(300);
@@ -41,13 +41,13 @@ const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + 
   await p.evaluate(() => { S.seenVersion = '5.1'; save(); render(); });
   ok('line back for the dismiss test', (await p.locator('.updated').count()) === 1);
   await p.click('.updated .x'); await p.waitForTimeout(300);
-  ok('× dismisses it', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => JSON.parse(localStorage.getItem('nudge-local-v1')).seenVersion === '5.8'));
+  ok('× dismisses it', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => JSON.parse(localStorage.getItem('nudge-local-v1')).seenVersion === '5.9'));
 
   // Restoring an old backup doesn't bring the line back.
   await p.evaluate(() => { const s = JSON.parse(JSON.stringify(S)); delete s.seenVersion; window.__bk = JSON.stringify(s); });
   await p.evaluate(async () => { await restore({ text: async () => window.__bk }); });
   await p.waitForTimeout(300);
-  ok('restore keeps the line dismissed', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => S.seenVersion === '5.8'));
+  ok('restore keeps the line dismissed', (await p.locator('.updated').count()) === 0 && await p.evaluate(() => S.seenVersion === '5.9'));
 
   // Line wraps cleanly at phone width, nothing overflows.
   await p.evaluate(() => { S.seenVersion = '5.1'; save(); render(); });
