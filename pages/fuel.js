@@ -441,7 +441,7 @@ function doctorSummary(days) {
   L.push('');
   // sleep
   L.push('Sleep (from the Rest button)');
-  const ns = nights(days).filter(n => n.ms);
+  const ns = recentNights(days).filter(n => n.ms);
   if (!ns.length) L.push('- No nights logged.');
   else {
     const bed = usualBed(ns);

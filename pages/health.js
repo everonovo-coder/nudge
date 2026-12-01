@@ -4,23 +4,28 @@
    ===================================================================== */
 const HCOL = { move: '#00a888' };
 
-// The night that ends on each day: the longest rest that finished that day.
-// A night is a rest of 90 minutes or more. Each one is filed under the calendar day you woke up.
+// A night is a rest of 90 minutes or more, filed under the day you went to bed:
+// 11 pm Monday to 7 am Tuesday is Monday night. A bedtime before noon counts as
+// the night before, so 3 am to 11 am Tuesday is still Monday night.
 const NIGHT_MIN = 90 * 60e3;
-const wakeDay = t => keyOf(new Date(t));
-function nights(n) {
-  const t = keyOf(new Date()), out = [];
+const nightOf = start => keyOf(new Date(start - 12 * 3600e3));
+const isNight = r => r.end - r.start >= NIGHT_MIN;
+// The longest rest filed under night k.
+const nightRest = k => S.rests.filter(x => isNight(x) && nightOf(x.start) === k).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+function nights(n, last = today()) {
+  const out = [];
   for (let i = n - 1; i >= 0; i--) {
-    const k = addDays(t, -i);
-    const r = S.rests.filter(x => wakeDay(x.end) === k && x.end - x.start >= NIGHT_MIN).sort((a, b) => (b.end - b.start) - (a.end - a.start))[0];
+    const k = addDays(last, -i), r = nightRest(k);
     out.push({ k, start: r ? r.start : null, end: r ? r.end : null, ms: r ? r.end - r.start : 0, manual: r && r.manual });
   }
   return out;
 }
+// The last n nights, up to last night (or tonight, once it's logged).
+function recentNights(n) { const ns = nights(n + 1); return ns[n].ms ? ns.slice(1) : ns.slice(0, n); }
 // Last night: your most recent sleep that ended in the past 24 hours, whatever time you woke.
 function lastNight() {
-  const r = S.rests.filter(x => x.end - x.start >= NIGHT_MIN && Date.now() - x.end < 24 * 3600e3).sort((a, b) => b.end - a.end)[0];
-  return r ? { k: wakeDay(r.end), start: r.start, end: r.end, ms: r.end - r.start, manual: r.manual } : { k: null, start: null, end: null, ms: 0 };
+  const r = S.rests.filter(x => isNight(x) && Date.now() - x.end < 24 * 3600e3).sort((a, b) => b.end - a.end)[0];
+  return r ? { k: nightOf(r.start), start: r.start, end: r.end, ms: r.end - r.start, manual: r.manual } : { k: null, start: null, end: null, ms: 0 };
 }
 function usualBed(ns) {
   const m = ns.slice(-7).filter(n => n.ms).map(n => { const d = new Date(n.start); let x = d.getHours() * 60 + d.getMinutes(); if (x < 12 * 60) x += 24 * 60; return x; });
@@ -35,7 +40,7 @@ PAGES.health = {
   render() {
     const k = today();
     UI.health = UI.health || { type: 'Walk', minutes: 20, at: '', fix: null };
-    const ns = nights(14), es = healthOn(k).filter(e => e.kind === 'move');
+    const ns = recentNights(14), es = healthOn(k).filter(e => e.kind === 'move');
     const week = []; for (let i = 0; i < 7; i++) week.push(sum(healthOn(addDays(k, -i)).filter(e => e.kind === 'move'), e => e.minutes || 0));
     return [
       pageHead('Health', shortDate(k)),
@@ -64,7 +69,7 @@ function sleepHero(ns) {
   };
   return hud(null,
     h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Last night' }),
-      last.ms ? h('span', { class: 'tag' + (tag === 'In range' ? ' ok' : ''), text: tag }) : h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => formSheet('night', 'Add last night', addNightForm) }, 'Add it')),
+      last.ms ? h('span', { class: 'tag' + (tag === 'In range' ? ' ok' : ''), text: tag }) : h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => editNight(null, addDays(today(), -1)) }, 'Add it')),
     last.ms
       ? [h('p', { class: 'big' }, countNum(Math.floor(hrs), 'int'), h('small', { text: 'h' }), ' ', countNum(Math.round(last.ms / 60000) % 60, 'int'), h('small', { text: 'm' })),
          nightBar(last),
@@ -103,23 +108,43 @@ function fixNight(n, which, hhmm) {
   }
   r.manual = true;
 }
-function addNightForm() {
-  const bed = field({ type: 'time', 'data-keep': 'n-bed', value: '23:30', 'aria-label': 'Bedtime' });
-  const up = field({ type: 'time', 'data-keep': 'n-up', value: '07:30', 'aria-label': 'Wake time' });
-  return h('div', { class: 'form' },
-    h('div', { class: 'frow' }, h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Went to bed' }), bed), h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Got up' }), up)),
-    h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
-      if (!bed.value || !up.value) return;
-      const start = atOnDay(addDays(today(), -1), bed.value);
-      const d = new Date(start), [uh, um] = up.value.split(':').map(Number);
-      d.setHours(uh, um, 0, 0); if (d.getTime() <= start) d.setDate(d.getDate() + 1);
-      const end = d.getTime();
-      if (end > Date.now() + 60e3 || end - start > 20 * 3600e3) { toast('Those times don’t fit last night.'); return; }
-      // replace last night if there is one, so fixing it never leaves two nights
-      const old = lastNight();
-      if (old.ms) S.rests = S.rests.filter(r => !(r.start === old.start && r.end === old.end));
-      S.rests.push({ start, end, manual: true }); commit(); closeSheet(); toast('Night added · ' + dur(end - start));
-    } }, 'Save night'));
+// Add a night, or change one's date and times, or delete it.
+function editNight(r, k) {
+  formSheet('night', r ? 'Edit night' : 'Add a night', () => {
+    const hm = t => pad(new Date(t).getHours()) + ':' + pad(new Date(t).getMinutes());
+    const day = field({ 'data-keep': 'n-day', type: 'date', value: r ? nightOf(r.start) : k, max: keyOf(new Date()), 'aria-label': 'Night of' });
+    const bed = field({ 'data-keep': 'n-bed', type: 'time', value: r ? hm(r.start) : '23:30', 'aria-label': 'Went to bed' });
+    const up = field({ 'data-keep': 'n-up', type: 'time', value: r ? hm(r.end) : '07:30', 'aria-label': 'Got up' });
+    return h('div', { class: 'form' },
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Night of' }), day),
+      h('div', { class: 'frow' }, h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Went to bed' }), bed), h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Got up' }), up)),
+      h('p', { class: 'small', text: 'A bedtime after midnight still counts as that night.' }),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+        if (!day.value || !bed.value || !up.value) return;
+        const span = nightSpan(day.value, bed.value, up.value), ms = span.end - span.start;
+        if (span.end > Date.now() + 60e3) { toast('That wake time hasn’t happened yet.'); return; }
+        if (ms > 20 * 3600e3) { toast('That’s over 20 hours. Check the times.'); return; }
+        if (ms < NIGHT_MIN) { toast('Under 90 minutes doesn’t count as a night.'); return; }
+        // One night per date: a night already on that date is replaced (Undo puts it back).
+        const before = S.rests.slice(), was = r && { start: r.start, end: r.end, manual: r.manual };
+        S.rests = S.rests.filter(x => x === r || !(isNight(x) && nightOf(x.start) === day.value));
+        if (r) Object.assign(r, span, { manual: true }); else S.rests.push(Object.assign(span, { manual: true }));
+        commit(); closeSheet();
+        toast('Night saved · ' + dur(ms), () => { S.rests = before; if (r) Object.assign(r, was); commit(); });
+      } }, 'Save night'),
+      r && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+        const i = S.rests.indexOf(r); S.rests.splice(i, 1); commit(); closeSheet();
+        toast('Night deleted.', () => { S.rests.splice(i, 0, r); commit(); });
+      } }, 'Delete night'));
+  });
+}
+// Bed and wake times on night k: a bedtime before noon is the next morning; you got up after you went to bed.
+function nightSpan(k, bedHHMM, upHHMM) {
+  const [bh, bm] = bedHHMM.split(':').map(Number), [uh, um] = upHHMM.split(':').map(Number);
+  const d = fromKey(k); d.setHours(bh, bm, 0, 0); if (bh < 12) d.setDate(d.getDate() + 1);
+  const start = d.getTime(), e = new Date(start); e.setHours(uh, um, 0, 0);
+  if (e.getTime() <= start) e.setDate(e.getDate() + 1);
+  return { start, end: e.getTime() };
 }
 function sleepChart(ns) {
   const W = Math.min(560, window.innerWidth) - 32, H = 150, top = 12, L = 26, B = 22, CH = H - B - 8;
@@ -133,20 +158,21 @@ function sleepChart(ns) {
   g.push(sv('rect', { x: L, y: Y(g1), width: W - L, height: Y(g0) - Y(g1), fill: 'var(--accent)', opacity: 0.08 }));
   g.push(sv('line', { x1: L, x2: W, y1: Y(g1), y2: Y(g1), stroke: 'var(--accent)', 'stroke-dasharray': '3 4', opacity: 0.45 }));
   g.push(sv('line', { x1: L, x2: W, y1: Y(g0), y2: Y(g0), stroke: 'var(--accent)', 'stroke-dasharray': '3 4', opacity: 0.45 }));
-  const pick = UI.pick.sleep;
+  const pick = UI.pick.sleep, lastK = lastNight().k || addDays(today(), -1);
   ns.forEach((n, i) => {
     const x = L + i * bw + 2, w = Math.max(4, bw - 4), hrs = n.ms / 36e5;
     if (n.ms) {
       const y = Y(hrs), hgt = Y(0) - y, r = Math.min(4, w / 2, hgt);
       g.push(sv('path', { d: `M${x} ${Y(0)}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${Y(0)}Z`, fill: 'var(--accent)', opacity: pick && pick !== n.k ? 0.45 : 1 }));
     } else g.push(sv('rect', { x, y: Y(0) - 2, width: w, height: 2, fill: 'var(--line2)' }));
-    g.push(sv('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', style: n.k === keyOf(new Date()) ? 'fill:var(--fg)' : null, text: weekdayLetter(n.k) }));
+    g.push(sv('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', style: n.k === lastK ? 'fill:var(--fg)' : null, text: weekdayLetter(n.k) }));
     g.push(sv('rect', { x: L + i * bw, y: 0, width: bw, height: H, fill: 'transparent', style: 'cursor:pointer', onclick: () => { UI.pick.sleep = n.k; render(); } }));
   });
   const p = pick && ns.find(n => n.k === pick);
   return h('div', { class: 'blk', style: 'gap:6px' },
-    sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Hours of sleep for the last 14 nights' }, g),
-    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' · ' + (p.ms ? dur(p.ms) + ' · ' + time12(p.start) + ' → ' + time12(p.end) : 'not logged') : 'Tap a bar. Shaded band: ' + g0 + ' to ' + g1 + ' hours.' }));
+    sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Hours of sleep for the last 14 nights, each under the day you went to bed' }, g),
+    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' night · ' + (p.ms ? dur(p.ms) + ' · ' + time12(p.start) + ' → ' + time12(p.end) : 'not logged') : 'Tap a bar to see or change a night. Shaded band: ' + g0 + ' to ' + g1 + ' hours.' }),
+    p && h('button', { class: 'link acc', type: 'button', style: 'min-height:40px;padding:0', onclick: () => editNight(p.ms ? nightRest(p.k) : null, p.k) }, p.ms ? 'Edit this night' : 'Add this night'));
 }
 
 /* ── Today: movement ─────────────────────────────────────────────────────────────────── */
