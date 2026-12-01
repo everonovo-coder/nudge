@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.13.1', date: 'Dec 1', items: [
+    'Home tiles: the bars sit at the bottom of each tile, so they line up across a row whatever the text.',
+    'The sleep goal on the Health tile is a lighter stretch of the bar instead of a box.',
+    'The Fuel tile’s bar shows what its line says: days of your med left before a refill, today’s dose, or caffeine.',
+  ] },
   { v: '5.13', date: 'Dec 1', items: [
     'Fixes: a time you pick with At on Fuel is for one log only, and Fuel always opens on now. An afternoon or evening rest isn’t counted as last night, and a night you woke up in counts in full. The must’s Opens and Closes each have their own line.',
     'Past days: on Fuel, the list under Log follows the chart, so Prev reaches yesterday’s drinks and doses to fix them. On Health, tap a day on Movement · 7 days to see and change its moves.',
