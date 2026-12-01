@@ -25,7 +25,7 @@ function fresh() {
     rest: { on: false, since: null },
     rests: [],        // { start, end, manual }
     fuel: { entries: [], usuals: [], meds: [] },   // meds: { id, item, dose, time, supply, pickup }
-    health: { entries: [] },
+    health: { entries: [], moving: null },   // moving: { since } while the Start moving timer runs
     money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true },
     notes: { pattern: '' },
     lastBackup: null,

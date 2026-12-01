@@ -166,6 +166,10 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .list{display:flex;flex-direction:column}
 .tl{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--line)}
 .tl:first-child{border-top:0}
+.tl.tap{cursor:pointer}
+.tl.tap:active{background:var(--raise2)}
+.movecard{gap:12px}
+.movecard.on{border-color:var(--accent-line);background:radial-gradient(120% 120% at 0 0,var(--accent-soft),transparent 60%),var(--raise)}
 .tl .t{flex:0 0 auto;min-width:72px;font:400 15px var(--sans);color:var(--muted)}
 .tl .w{flex:1;min-width:0;color:var(--fg);overflow-wrap:anywhere;display:flex;align-items:center;gap:8px}
 .tl .d{font:400 15px var(--sans);color:var(--fg2);white-space:nowrap}

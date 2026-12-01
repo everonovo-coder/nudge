@@ -87,7 +87,7 @@ function tileStatus(id) {
     const now = Date.now();
     if (id === 'balance') { const st = moneyState(); return st.start ? money(st.spendable) + ' to spend' : 'Set your balance'; }
     if (id === 'fuel') return fuelTile(now);
-    if (id === 'health') { const n = lastNight(); return n.ms ? 'Slept ' + dur(n.ms) : 'Last night not logged'; }
+    if (id === 'health') { if (S.health.moving) return 'Moving · ' + dur(Date.now() - S.health.moving.since); const n = lastNight(); return n.ms ? 'Slept ' + dur(n.ms) : 'Last night not logged'; }
     if (id === 'stuck') return 'Step ' + (clamp(S.notes.stuckStep || 0, 0, 6) + 1) + ' of 7';
   } catch (e) {}
   return '';
