@@ -31,7 +31,7 @@ const MONEY = {
   const before = await p.evaluate(() => localStorage.getItem('nudge-local-v1'));
 
   // By tag
-  ok('By tag sits after Over time, open', (await p.locator('section.blk > .sec .sl').allTextContents()).slice(0, 4).join() === 'Goals,Over time,By tag,Log money' && (await sec('By tag').locator('.goal').count()) > 0);
+  ok('By tag sits after Over time, open', (await p.locator('section.blk > .sec .sl').allTextContents()).slice(0, 4).join() === 'Goals,Over time,By tag,Revenue streams' && (await sec('By tag').locator('.goal').count()) > 0);
   ok('spent in 30 days, biggest first, capitals don’t split a tag, untagged last', (await rows()) === 'Bills$60 · 43% | Food$50 · 36% | No tag$30 · 21%', await rows());
   ok('total line', (await sec('By tag').locator('p.small').textContent()) === '$140 spent in the last 30 days');
   await sec('By tag').locator('.seg button', { hasText: '12 months' }).click(); await p.waitForTimeout(150);
@@ -41,26 +41,32 @@ const MONEY = {
   ok('viewing changes no saved data', (await p.evaluate(() => localStorage.getItem('nudge-local-v1'))) === before);
 
   // Log money with a tag
-  await p.locator('.seg button', { hasText: /^Out$/ }).first().click();
+  const logSheet = { locator: (q, o) => p.locator('.sheet ' + q, o) };
+  await p.click('.hud .btn:has-text("Money out")'); await p.waitForTimeout(200);
   await p.fill('[data-keep="m-amt"]', '12.5'); await p.fill('[data-keep="m-note"]', 'Lunch');
-  await sec('Log money').locator('.tagchips .chip', { hasText: 'Food' }).click(); await p.waitForTimeout(100);
-  ok('a picked tag shows as picked', (await sec('Log money').locator('.tagchips .chip.on').textContent()) === 'Food' && (await p.inputValue('[data-keep="m-amt"]')) === '12.5');
-  await sec('Log money').locator('.tagchips .chip', { hasText: 'Food' }).click(); await p.waitForTimeout(100);
-  ok('tap it again to clear it', (await sec('Log money').locator('.tagchips .chip.on').count()) === 0);
-  await sec('Log money').locator('.tagchips .chip', { hasText: 'New tag' }).click(); await p.waitForTimeout(100);
+  await logSheet.locator('.tagchips .chip', { hasText: 'Food' }).click(); await p.waitForTimeout(100);
+  ok('a picked tag shows as picked', (await logSheet.locator('.tagchips .chip.on').textContent()) === 'Food' && (await p.inputValue('[data-keep="m-amt"]')) === '12.5');
+  await logSheet.locator('.tagchips .chip', { hasText: 'Food' }).click(); await p.waitForTimeout(100);
+  ok('tap it again to clear it', (await logSheet.locator('.tagchips .chip.on').count()) === 0);
+  await logSheet.locator('.tagchips .chip', { hasText: 'New tag' }).click(); await p.waitForTimeout(100);
   await p.fill('[data-keep="m-newtag"]', 'FOOD');
-  await sec('Log money').locator('.btn.primary', { hasText: 'Add' }).click(); await p.waitForTimeout(200);
+  await logSheet.locator('.btn.primary', { hasText: 'Add' }).click(); await p.waitForTimeout(200);
   let m = await st();
   let lunch = m.entries.find(e => e.note === 'Lunch');
   ok('a typed tag that matches one you have uses that one', lunch && lunch.tag === 'Food' && lunch.dir === 'out' && lunch.amount === 12.5, JSON.stringify(lunch));
+  await p.click('.hud .btn:has-text("Money out")'); await p.waitForTimeout(200);
   await p.fill('[data-keep="m-amt"]', '8'); await p.fill('[data-keep="m-note"]', 'Snack');
-  await sec('Log money').locator('.btn.primary', { hasText: 'Add' }).click(); await p.waitForTimeout(200);
+  await logSheet.locator('.btn.primary', { hasText: 'Add' }).click(); await p.waitForTimeout(200);
   m = await st();
-  ok('no tag picked: the entry has no tag field', !('tag' in m.entries.find(e => e.note === 'Snack')) && (await sec('Log money').locator('.tagchips .chip.on').count()) === 0);
-  await sec('Log money').locator('.tagchips .chip', { hasText: 'New tag' }).click(); await p.waitForTimeout(100);
+  ok('no tag picked: the entry has no tag field', !('tag' in m.entries.find(e => e.note === 'Snack')));
+  await p.click('.hud .btn:has-text("Money out")'); await p.waitForTimeout(200);
+  ok('the sheet opens with no tag picked', (await logSheet.locator('.tagchips .chip.on').count()) === 0);
+  await logSheet.locator('.tagchips .chip', { hasText: 'New tag' }).click(); await p.waitForTimeout(100);
   await p.fill('[data-keep="m-newtag"]', 'Pets'); await p.fill('[data-keep="m-amt"]', '20'); await p.fill('[data-keep="m-note"]', 'Cat food');
-  await sec('Log money').locator('.btn.primary', { hasText: 'Add' }).click(); await p.waitForTimeout(200);
-  ok('a new tag joins the list', (await sec('Log money').locator('.tagchips .chip').allTextContents()).join() === 'Food,Bills,Transport,Games,Pets,New tag…', (await sec('Log money').locator('.tagchips .chip').allTextContents()).join());
+  await logSheet.locator('.btn.primary', { hasText: 'Add' }).click(); await p.waitForTimeout(200);
+  await p.click('.hud .btn:has-text("Money in")'); await p.waitForTimeout(200);
+  ok('a new tag joins the list', (await logSheet.locator('.tagchips .chip').allTextContents()).join() === 'Food,Bills,Transport,Games,Pets,New tag…', (await logSheet.locator('.tagchips .chip').allTextContents()).join());
+  await p.goBack(); await sheetGone();
 
   // Entries show tags; tap one to edit it
   ok('entries show their tag', (await sec('Entries').locator('.tl', { hasText: 'Phone' }).locator('.tag').textContent()) === 'Bills');
@@ -117,6 +123,15 @@ const MONEY = {
   await p.click('#toast button'); await p.waitForTimeout(200);
   ok('Undo brings it back', (await st()).entries.some(e => e.note === 'Snack'));
 
+  // Setting the balance by hand changes the balance but not In and Out.
+  const pills = () => p.locator('.hud .pills').textContent();
+  const pillsBefore = await pills(), entriesBefore = (await st()).entries.length;
+  await p.click('.hud button:has-text("Adjust balance")');
+  await p.fill('[data-keep="b-set"]', '1000'); await p.click('.sheet .btn.primary'); await sheetGone();
+  ok('Adjust balance keeps In and Out', (await pills()) === pillsBefore && (await p.textContent('.hud .big')).includes('1,000') && (await st()).entries.length === entriesBefore, pillsBefore + ' → ' + (await pills()));
+  ok('In and Out count every entry', await p.evaluate(() => { const st = moneyState(); return st.tin === sum(st.es.filter(isIn), e => e.amount) && st.tout === sum(st.es.filter(e => e.dir === 'out'), e => e.amount) && st.tout > 0; }));
+  await p.click('#toast button'); await p.waitForTimeout(200);
+
   // Sizes
   for (const w of [360, 384]) {
     await p.setViewportSize({ width: w, height: 900 }); await p.evaluate(() => render()); await p.waitForTimeout(150);
@@ -131,7 +146,9 @@ const MONEY = {
   // Old data without tags or the new setting still works
   await p.evaluate(() => { delete CONFIG.entryTags; });
   await p.evaluate(() => { CONFIG.entryTags = CONFIG_DEFAULTS.entryTags; render(); });
-  ok('defaults fill in the tag list', (await sec('Log money').locator('.tagchips .chip').first().textContent()) === 'Food');
+  await p.click('.hud .btn:has-text("Money in")'); await p.waitForTimeout(200);
+  ok('defaults fill in the tag list', (await logSheet.locator('.tagchips .chip').first().textContent()) === 'Food');
+  await p.goBack(); await sheetGone();
 
   console.log(R.join('\n'));
   console.log('\n' + R.filter(r => r.startsWith('PASS')).length + ' passed, ' + R.filter(r => r.startsWith('FAIL')).length + ' failed');
