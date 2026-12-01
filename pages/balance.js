@@ -49,11 +49,12 @@ PAGES.balance = {
   render() {
     UI.bal = UI.bal || { dir: 'in', stream: '' };
     const st = moneyState();
-    const es = st.es.length, streams = streamList().length;
+    const es = st.es.length, streams = streamList().length, hst = moneyHistory(st);
     return [
       pageHead('Balance', CONFIG.currency),
       balanceHero(st),
       sec('b-goals', 'Goals', () => goalsBlock(st), { fold: false }),
+      sec('b-trend', 'Over time', () => trendBlock(st, hst), { open: true, right: hst ? 'by ' + (hst.monthly ? 'month' : 'week') : '' }),
       sec('b-log', 'Log money', logMoneyForm),
       sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly)) + '/yr expected' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
       sec('b-entries', 'Entries', () => entriesBlock(st), { right: es ? es + (es === 1 ? ' entry' : ' entries') : '' }),
@@ -183,6 +184,148 @@ function moveGoal(g, d) {
   [same[j], same[k]] = [same[k], same[j]]; same.forEach((x, n) => { x.prio = n; }); commit();
 }
 
+/* ── Over time: spendable against all goals, then money in and out ── */
+// Reads the entries only; nothing new is saved.
+// An entry's calendar day. A date ahead of today counts as today.
+function entryDay(e) {
+  const t = todayCal(), k = /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : keyOf(new Date(e.createdAt || Date.now()));
+  return k > t ? t : k;
+}
+const entryAmt = e => Number(e.amount) || 0;
+// What an entry does to Spendable: money in and money taken out of savings add to it.
+const spendDelta = e => (e.dir === 'out' || e.dir === 'save' ? -entryAmt(e) : entryAmt(e));
+const cents = x => Math.round(x * 100) / 100;
+const weekStart = k => addDays(k, -((fromKey(k).getDay() + 6) % 7));   // Monday
+function addMonths(k, n) { const d = fromKey(k.slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); return keyOf(d); }
+const shortMD = k => fromKey(k).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const monthName = (k, len) => fromKey(k).toLocaleDateString('en-US', { month: len || 'short' });
+
+// Weeks (at least 6), or months once there's more than 16 weeks to show (the last 12 at most).
+// Spendable at the end of each day is worked back from today's figure through the entries,
+// so a hand adjustment of the balance shows as money that was already there.
+function moneyHistory(st) {
+  const t = todayCal(), byDay = {};
+  st.es.forEach(e => { const k = entryDay(e); (byDay[k] = byDay[k] || []).push(e); });
+  const firsts = Object.keys(byDay);
+  if (st.start) firsts.push(keyOf(new Date(st.start.setAt)));
+  if (!firsts.length) return null;
+  const first = firsts.sort()[0];
+  const monthly = (fromKey(t) - fromKey(first)) / 864e5 > 16 * 7;
+  const buckets = [];
+  if (monthly) {
+    const oldest = addMonths(t, -11), from = first.slice(0, 8) + '01' > oldest ? first.slice(0, 8) + '01' : oldest;
+    for (let k = from; k <= t; k = addMonths(k, 1)) buckets.push({ from: k, to: addMonths(k, 1) });
+  } else {
+    const last = weekStart(t), min = addDays(last, -35), w = weekStart(first);
+    for (let k = w < min ? w : min; k <= t; k = addDays(k, 7)) buckets.push({ from: k, to: addDays(k, 7) });
+  }
+  const from = buckets[0].from, lineFrom = first > from ? first : from;
+  const endOf = {};
+  for (let k = t, v = st.spendable; k >= lineFrom; k = addDays(k, -1)) {
+    endOf[k] = cents(v);
+    (byDay[k] || []).forEach(e => { v -= spendDelta(e); });
+  }
+  buckets.forEach(b => {
+    const es = st.es.filter(e => { const k = entryDay(e); return k >= b.from && k < b.to; });
+    const lastDay = addDays(b.to, -1) < t ? addDays(b.to, -1) : t;
+    Object.assign(b, { tin: cents(sum(es.filter(isIn), entryAmt)), tout: cents(sum(es.filter(e => e.dir === 'out'), entryAmt)), lastDay, end: lastDay in endOf ? endOf[lastDay] : null, now: b.from <= t && t < b.to });
+  });
+  return { buckets, monthly, from, lineFrom, endOf, t };
+}
+
+// A clean axis: the smallest step of 1, 2, 2.5 or 5 times a power of ten that covers lo to hi in at most n steps.
+function niceScale(lo, hi, n) {
+  const p = 10 ** Math.floor(Math.log10(Math.max(hi - lo, 40) / n));
+  const s = [1, 2, 2.5, 5, 10, 20].map(m => m * p).find(x => Math.ceil(hi / x) - Math.floor(lo / x) <= n);
+  return { s, top: Math.ceil(hi / s) * s, bot: Math.floor(lo / s) * s };
+}
+// A column with a 4px rounded end, square where it meets the zero line.
+function colPath(x, w, y0, y1) {
+  const up = y1 < y0, r = Math.min(4, w / 2, Math.abs(y0 - y1));
+  return up ? `M${x} ${y0}V${y1 + r}Q${x} ${y1} ${x + r} ${y1}H${x + w - r}Q${x + w} ${y1} ${x + w} ${y1 + r}V${y0}Z`
+            : `M${x} ${y0}V${y1 - r}Q${x} ${y1} ${x + r} ${y1}H${x + w - r}Q${x + w} ${y1} ${x + w} ${y1 - r}V${y0}Z`;
+}
+
+function trendBlock(st, hst) {
+  if (!hst) return empty('Log money or set your balance, and your history shows here.');
+  const { buckets, monthly, from, lineFrom, endOf, t } = hst;
+  const goals = cents(sum(M().goals, tax));
+  const picked = buckets.find(b => b.from === UI.pick.money) || null;
+  const cur = picked || buckets[buckets.length - 1];
+
+  // Spendable panel: one axis from the lowest value (or zero) to the highest, with all goals on it.
+  const vals = Object.values(endOf).concat(goals > 0 ? [goals] : [], 0);
+  const A = niceScale(Math.min(...vals), Math.max(...vals, 1), 5), topA = A.top, botA = A.bot;
+  const ticksA = []; for (let v = botA; v <= topA + 1e-9; v += A.s) ticksA.push(v);
+  // Money in and out panel: in above the zero line, out below it, on one scale.
+  const inMax = Math.max(0, ...buckets.map(b => b.tin)), outMax = Math.max(0, ...buckets.map(b => b.tout));
+  // With nothing in or out in these weeks, that panel is left out.
+  const flows = inMax + outMax > 0, B = niceScale(-outMax, inMax, 6), topB = B.top, botB = -B.bot;
+  const ticksB = flows ? [topB, 0, -botB].filter((v, i, a) => a.indexOf(v) === i) : [];
+
+  const labA = v => money(v), labB = v => (v < 0 ? '−' : '') + money(Math.abs(v));
+  const L = 8 + 7 * Math.max(...ticksA.map(v => labA(v).length), ...ticksB.map(v => labB(v).length));
+  const W = Math.min(560, window.innerWidth) - 32, PW = W - L;
+  // Two charts on one time scale: spendable (HA tall), then in and out with the period labels (HB tall).
+  const HA = 134, yA = v => 128 - ((v - botA) / (topA - botA)) * 118;
+  const B0 = 8, B1 = flows ? 96 : 0, HB = B1 + 22, yB = v => B0 + ((topB - v) / (topB + botB)) * (B1 - B0);
+  const nDays = Math.round((fromKey(buckets[buckets.length - 1].to) - fromKey(from)) / 864e5);
+  const xd = k => L + (Math.round((fromKey(k) - fromKey(from)) / 864e5) / nDays) * PW;   // left edge of day k
+  const xEnd = k => xd(addDays(k, 1));
+  const grid = (ys, lab, y) => ys.map(v => [
+    sv('line', { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--line2)' : 'var(--line)', 'stroke-width': 1 }),
+    sv('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', text: lab(v) })]);
+  // The picked period shows as a soft band in both; tapping a period picks it, tapping it again goes back to the latest.
+  const band = hgt => picked && sv('rect', { x: xd(picked.from), y: 0, width: xd(picked.to) - xd(picked.from), height: hgt, fill: 'var(--accent-soft)' });
+  const taps = hgt => buckets.map(b => sv('rect', { x: xd(b.from), y: 0, width: xd(b.to) - xd(b.from), height: hgt, fill: 'transparent', style: 'cursor:pointer',
+    onclick: () => { UI.pick.money = picked === b ? null : b.from; render(); } }));
+
+  // Spendable: a step line through each day's end, a soft wash down to zero, and all goals as a dashed line.
+  let d = 'M' + xd(lineFrom) + ' ' + yA(endOf[lineFrom]);
+  for (let k = lineFrom; k <= t; k = addDays(k, 1)) d += 'V' + yA(endOf[k]) + 'H' + xEnd(k);
+  const gA = [band(HA), grid(ticksA, labA, yA),
+    goals > 0 && sv('line', { x1: L, x2: W, y1: yA(goals), y2: yA(goals), stroke: 'var(--fg2)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7 }),
+    sv('path', { d: d + 'V' + yA(0) + 'H' + xd(lineFrom) + 'Z', fill: 'var(--accent)', opacity: 0.1 }),
+    sv('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    cur.end != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.end), r: 4.5, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2 }),
+    taps(HA)];
+  // In and out: a column up for money in and one down for money out in each period, then the period labels,
+  // spaced so they never touch (the latest is always labelled).
+  const every = Math.ceil(buckets.length * (monthly ? 32 : 44) / PW);
+  const gB = [band(B1), grid(ticksB, labB, yB),
+    flows && buckets.map(b => {
+      const x0 = xd(b.from), x1 = xd(b.to), w = Math.min(22, (x1 - x0) * 0.56), x = (x0 + x1 - w) / 2, dim = picked && picked !== b ? 0.45 : 1;
+      return [b.tin > 0 && sv('path', { d: colPath(x, w, yB(0) - 1, Math.min(yB(b.tin), yB(0) - 3)), fill: 'var(--accent)', opacity: dim }),
+        b.tout > 0 && sv('path', { d: colPath(x, w, yB(0) + 1, Math.max(yB(-b.tout), yB(0) + 3)), fill: 'var(--out)', opacity: dim })];
+    }),
+    buckets.map((b, i) => {
+      if ((buckets.length - 1 - i) % every) return null;
+      const cx = (xd(b.from) + xd(b.to)) / 2, end = cx + (monthly ? 14 : 22) > W;
+      return sv('text', { x: end ? W : cx, y: HB - 4, 'text-anchor': end ? 'end' : 'middle', style: b === picked ? 'fill:var(--fg)' : null, text: monthly ? monthName(b.from) : shortMD(b.from) });
+    }),
+    taps(HB)];
+
+  const what = monthly ? 'month' : 'week';
+  const head = cur.now ? 'This ' + what : monthly ? monthName(cur.from, 'long') + (cur.from.slice(0, 4) !== t.slice(0, 4) ? ' ' + cur.from.slice(0, 4) : '') : 'Week of ' + shortMD(cur.from);
+  const chart = (g, hgt, label) => sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${hgt}`, width: W, height: hgt, role: 'img', 'aria-label': label }, g);
+  return h('div', { class: 'blk', style: 'gap:8px' },
+    h('div', { class: 'legend' },
+      h('span', null, h('i', { class: 'lk' }), 'Spendable'),
+      goals > 0 && h('span', null, h('i', { class: 'lk dash' }), 'All goals ' + money(goals))),
+    chart(gA, HA, 'Spendable each day since ' + shortMD(lineFrom) + (goals > 0 ? ', against all goals of ' + money(goals) : '') + '.'),
+    flows && h('div', { class: 'legend', style: 'margin-top:6px' },
+      h('span', null, h('i', { style: 'background:var(--accent)' }), 'In'),
+      h('span', null, h('i', { style: 'background:var(--out)' }), 'Out')),
+    chart(gB, HB, flows ? 'Money in and out by ' + what + '.' : 'Periods shown: ' + buckets.length + ' ' + what + 's.'),
+    h('div', { class: 'tread' },
+      h('span', { class: 'k', text: head }),
+      h('p', { class: 'readout' },
+        'In ', h('b', { text: (cur.tin ? '+' : '') + money(cur.tin) }),
+        ' · Out ', h('b', { text: (cur.tout ? '−' : '') + money(cur.tout) }),
+        cur.end != null && [' · Spendable ', h('b', { text: money(cur.end) })])),
+    h('p', { class: 'small', text: picked ? 'Tap it again for the latest ' + what + '.' : 'Tap a ' + what + ' to see it.' }));
+}
+
 /* ── Log money ────────────────────────────────────────────── */
 function logMoneyForm() {
   const B = UI.bal, names = streamList().filter(x => !x.auto).map(x => x.name);
@@ -217,12 +360,15 @@ function celebrateMoney(e) {
 
 /* ── Streams and entries ──────────────────────────────────── */
 function streamsBlock(st) {
-  const list = streamList();
+  const list = streamList(), allIn = sum(st.es.filter(isIn), e => e.amount);
   const rows = list.map(s => {
     const es = st.es.filter(e => isIn(e) && e.stream === s.name), total = sum(es, e => e.amount), ex = s.expected && s.expected.amount > 0 ? s.expected : null;
-    const under = es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') : ex ? money(ex.amount) + ' a ' + (ex.per || 'month') : 'Nothing yet';
+    // This stream's share of all money in, as a bar and a percentage.
+    const share = allIn > 0 && total > 0 ? total / allIn * 100 : 0, pct = share < 1 ? 'under 1%' : Math.round(share) + '%';
+    const under = es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (share ? ' · ' + pct + ' of money in' : '') : ex ? money(ex.amount) + ' a ' + (ex.per || 'month') : 'Nothing yet';
     return h('div', { class: 'goal' },
       h('div', { class: 'gt' }, h('span', { class: 'gn' }, s.name, ex && !es.length && h('span', { class: 'tag', style: 'margin-left:8px', text: 'expected' })), h('span', { class: 'gf', text: '+' + money(total) })),
+      share > 0 && h('div', { class: 'bar', role: 'img', 'aria-label': pct + ' of money in' }, h('i', { style: 'width:' + share.toFixed(1) + '%' })),
       h('div', { class: 'gm' }, h('span', { text: under }), ex && ex.when && h('span', { text: ex.when }), s.note && h('span', { text: s.note }),
         s.name === SHELF && h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => go('shelf') }, 'View shelf'),
         !s.auto && h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0', onclick: () => {
