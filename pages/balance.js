@@ -38,8 +38,9 @@ function moneyState() {
   const es = allEntries(), start = M().start;
   // balance = the amount last set by hand, plus everything logged after that moment
   const after = es.filter(e => !start || (e.createdAt || 0) > start.setAt);
-  const tin = sum(after.filter(isIn), e => e.amount), tout = sum(after.filter(e => e.dir === 'out'), e => e.amount);
-  const bal = (start ? start.amount : 0) + tin - tout;
+  const bal = (start ? start.amount : 0) + sum(after.filter(isIn), e => e.amount) - sum(after.filter(e => e.dir === 'out'), e => e.amount);
+  // In and Out in the top frame count every entry, so setting the balance by hand doesn't reset them.
+  const tin = sum(es.filter(isIn), e => e.amount), tout = sum(es.filter(e => e.dir === 'out'), e => e.amount);
   const savings = Math.round(sum(es, e => (e.dir === 'save' ? e.amount : e.dir === 'unsave' ? -e.amount : 0)) * 100) / 100;
   const spendable = bal - savings;
   const allGoals = sum(M().goals, tax);
@@ -67,7 +68,6 @@ PAGES.balance = {
       sec('b-goals', 'Goals', () => goalsBlock(st), { fold: false }),
       sec('b-trend', 'Over time', () => trendBlock(st, hst), { open: true, right: hst ? 'by ' + (hst.monthly ? 'month' : 'week') : '' }),
       sec('b-tags', 'By tag', () => tagsBlock(st), { open: true }),
-      sec('b-log', 'Log money', logMoneyForm),
       sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly)) + '/yr expected' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
       sec('b-entries', 'Entries', () => entriesBlock(st), { right: es ? es + (es === 1 ? ' entry' : ' entries') : '' }),
       h('button', { class: 'sec', type: 'button', onclick: () => go('shelf') },
@@ -93,7 +93,15 @@ function balanceHero(st) {
     h('div', { class: 'savline' },
       h('button', { class: 'link acc', type: 'button', style: 'min-height:36px;padding:0', onclick: () => formSheet('savings', 'Savings', () => savingsPanel(moneyState())) }, 'Savings ' + money(st.savings)),
       h('span', { text: '·' }),
-      h('span', { text: 'Spendable ' + money(st.spendable) })));
+      h('span', { text: 'Spendable ' + money(st.spendable) })),
+    h('div', { class: 'row-btns hlog' },
+      h('button', { class: 'btn', type: 'button', onclick: () => openLog('in') }, '+ Money in'),
+      h('button', { class: 'btn', type: 'button', onclick: () => openLog('out') }, '− Money out')));
+}
+// Log money opens in a sheet from the top frame, with In or Out already picked.
+function openLog(dir) {
+  Object.assign(UI.bal, { dir, stream: '', tag: '', newTag: false });
+  formSheet('log', 'Log money', logMoneyForm);
 }
 function adjustForm() {
   const inp = field({ 'data-keep': 'b-set', type: 'number', inputmode: 'decimal', step: 'any', placeholder: 'What your account shows now ($)', 'aria-label': 'Current balance' });
@@ -373,9 +381,9 @@ function logMoneyForm() {
   stream.addEventListener('change', () => { B.stream = stream.value; newName.hidden = stream.value !== '__new'; if (!newName.hidden) newName.focus(); });
   const note = field({ 'data-keep': 'm-note', placeholder: B.dir === 'in' ? 'Note (optional)' : 'What for? (optional)', maxlength: 80 });
   const date = field({ 'data-keep': 'm-date', type: 'date', value: todayCal(), 'aria-label': 'Date' });
-  const tags = tagPicker(B, 'm-', render);
+  const tags = tagPicker(B, 'm-', refresh);
   return h('div', { class: 'form' },
-    seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], B.dir, v => { B.dir = v; render(); }),
+    seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], B.dir, v => { B.dir = v; refresh(); }),
     amt, B.dir === 'in' && [stream, newName], tags.el, note,
     h('span', { class: 'lbl', text: 'Date' }), date,
     h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
@@ -388,7 +396,7 @@ function logMoneyForm() {
       const tag = tags.read(); if (tag) e.tag = tag;
       M().entries.push(e);
       amt.value = note.value = newName.value = ''; B.stream = ''; B.tag = ''; B.newTag = false; tags.clear();
-      celebrateMoney(e);
+      closeSheet(); celebrateMoney(e);
     } }, 'Add'));
 }
 // Tag chips: one tap picks a tag, a second tap clears it. New tag… opens a box for a name.
