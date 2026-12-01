@@ -5,7 +5,7 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
-  { v: '5.2', date: 'Dec 1', items: [
+  { v: '5.2', date: 'Nov 30', items: [
     'Patch notes: tap the version next to the title on Home to see what changed in each version.',
     'After an update, Home shows "Updated to" with the new version once, with a link to what’s new.',
   ] },
