@@ -9,6 +9,7 @@ const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
   drinks: [{ name: 'Coffee, brewed (1 cup)', mg: 96 }], caffeineHalfLifeHours: 5, caffeineLimit: 400, gaugeMax: 500, feltBelow: 87,
   sleepGoalHours: [7, 9], quickMoves: [{ type: 'Walk', minutes: 10 }], moveTypes: ['Walk', 'Workout', 'Stretch', 'Bike', 'Sport', 'Other'],
+  resets: [{ text: 'Stand up and stretch', minutes: 2, type: 'Stretch', gentle: true }],
   currency: 'CAD', salesTax: 13, goalCategories: ['Needs', 'Tools', 'Fun'], gamePlatforms: ['PS3', 'Wii', 'Switch'],
   backupEveryDays: 7, minRestMinutes: 15, planFrom: 18, reminderHour: 9, refillWarnDays: 7, bedtime: '23:00',
 };
@@ -25,7 +26,7 @@ function fresh() {
     rest: { on: false, since: null },
     rests: [],        // { start, end, manual }
     fuel: { entries: [], usuals: [], meds: [] },   // meds: { id, item, dose, time, supply, pickup }
-    health: { entries: [], moving: null },   // moving: { since } while the Start moving timer runs
+    health: { entries: [], moving: null },   // moving: { since, reset? } while a move is timing
     money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true },
     notes: { pattern: '' },
     lastBackup: null,

@@ -175,48 +175,92 @@ function sleepChart(ns) {
     p && h('button', { class: 'link acc', type: 'button', style: 'min-height:40px;padding:0', onclick: () => editNight(p.ms ? nightRest(p.k) : null, p.k) }, p.ms ? 'Edit this night' : 'Add this night'));
 }
 
-/* ── Movement: tap Start when you start, Done when you stop ── */
-// While you're moving, S.health.moving = { since }. Done logs { kind: 'move', move, minutes, at: start, end }.
+/* ── Movement: tap Start when you start, Done when you stop. Or a quick reset with a countdown. ── */
+// While a move is timing, S.health.moving = { since, reset? }. Done logs { kind: 'move', move, minutes, at: start, end, reset? }.
 function addHealth(e, label) {
   const entry = Object.assign({ id: uid(), at: Date.now() }, e);
   S.health.entries.push(entry); commit(); buzz(15);
   toast(label + ' · ' + time12(entry.at), () => { S.health.entries = S.health.entries.filter(x => x !== entry); commit(); });
 }
-function startMove() { S.health.moving = { since: Date.now() }; buzz(15); commit(); }
+function startMove(reset) { S.health.moving = Object.assign({ since: Date.now() }, reset ? { reset } : {}); buzz(15); commit(); }
 function stopMove() {
-  const since = S.health.moving.since, end = Date.now(), minutes = Math.round((end - since) / 60000);
+  const mv = S.health.moving, end = Date.now(), r = mv.reset;
+  let minutes = Math.round((end - mv.since) / 60000);
   S.health.moving = null;
+  if (r) minutes = Math.max(1, minutes);   // a reset you did counts, however short
   if (minutes < 1) { buzz(15); commit(); toast('Under a minute, so it wasn’t logged.'); return; }
-  const e = { id: uid(), kind: 'move', move: 'Move', minutes: Math.min(minutes, 600), at: since, end };
-  S.health.entries.push(e); UI.health.ask = e.id; buzz(15); commit();
+  const e = { id: uid(), kind: 'move', move: r ? r.type : 'Move', minutes: Math.min(minutes, 600), at: mv.since, end };
+  if (r) { e.reset = r.text; UI.health.resetPick = null; } else UI.health.ask = e.id;
+  S.health.entries.push(e); buzz(15); commit();
+  if (r) toast('Reset done · ' + r.text);
   // Left on by mistake: open it so the minutes can be fixed.
   if (minutes > 180) { editMove(e); toast('That’s over 3 hours. Fix the minutes if you forgot to tap Done.'); }
 }
+// Late at night only the gentle resets are offered.
+function resetList() {
+  const hr = new Date().getHours(), late = hr >= 22 || hr < CONFIG.dayStartsAt;
+  const all = (CONFIG.resets || []).filter(r => r && r.text), gentle = all.filter(r => r.gentle);
+  return late && gentle.length ? gentle : all;
+}
+function resetNow() {
+  const list = resetList(); if (!list.length) return null;
+  const HS = UI.health;
+  if (HS.resetPick == null || HS.resetPick >= list.length) HS.resetPick = Math.floor(Math.random() * list.length);
+  return list[HS.resetPick];
+}
+// The countdown on a running reset updates every second; at zero it buzzes once.
+setInterval(() => {
+  const el = document.querySelector('[data-ends]'); if (!el) return;
+  const left = Number(el.dataset.ends) - Date.now();
+  el.textContent = left > 0 ? Math.floor(left / 60000) + ':' + pad(Math.floor(left / 1000) % 60) + ' left' : 'Time’s up. Tap Done.';
+  if (left <= 0 && UI.health && UI.health.buzzed !== el.dataset.ends) { UI.health.buzzed = el.dataset.ends; buzz([60, 80, 60]); }
+}, 1000);
 function moveToday(k) {
   const m = S.health.moving, es = healthOn(k).filter(e => e.kind === 'move');
   const ask = UI.health.ask && es.find(e => e.id === UI.health.ask);
-  const box = m
-    ? h('div', { class: 'card movecard on' },
-        h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Moving' }), h('span', { class: 'tag ok', text: 'Since ' + time12(m.since) })),
-        h('p', { class: 'big' }, String(Math.floor((Date.now() - m.since) / 60000)), h('small', { text: 'min' })),
-        h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); stopMove(); } }, 'Done'),
-        h('button', { class: 'link', type: 'button', style: 'min-height:36px;padding:0;align-self:center', onclick: () => { S.health.moving = null; commit(); toast('Stopped. Nothing logged.', () => { S.health.moving = m; commit(); }); } }, 'Cancel, don’t log it'))
-    : ask
-      ? h('div', { class: 'card movecard' },
-          h('p', { class: 'readout', text: ask.minutes + ' min logged. What was it?' }),
-          h('div', { class: 'chips' }, CONFIG.moveTypes.map(t => chip(t, () => { ask.move = t; UI.health.ask = null; commit(); }, { dot: HCOL.move }))),
-          h('button', { class: 'link', type: 'button', style: 'min-height:36px;padding:0', onclick: () => { UI.health.ask = null; render(); } }, 'Skip'))
-      : h('div', { class: 'card movecard' },
-          h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); startMove(); } }, 'Start moving'),
-          h('p', { class: 'small', style: 'text-align:center', text: 'Tap when you head out or start, then Done when you stop. It times itself.' }),
-          h('button', { class: 'link acc', type: 'button', style: 'min-height:36px;padding:0;align-self:center', onclick: logMoveSheet }, 'Already moved? Log it'));
+  const cancel = h('button', { class: 'link', type: 'button', style: 'min-height:36px;padding:0;align-self:center', onclick: () => { S.health.moving = null; commit(); toast('Stopped. Nothing logged.', () => { S.health.moving = m; commit(); }); } }, 'Cancel, don’t log it');
+  let box;
+  if (m && m.reset) {
+    const ends = m.since + m.reset.minutes * 60e3, left = ends - Date.now();
+    box = h('div', { class: 'card movecard on' },
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Quick reset' }), h('span', { class: 'tag ok', text: m.reset.minutes + ' min' })),
+      h('p', { class: 'resettext', text: m.reset.text }),
+      h('p', { class: 'countdown', 'data-ends': String(ends), text: left > 0 ? Math.floor(left / 60000) + ':' + pad(Math.floor(left / 1000) % 60) + ' left' : 'Time’s up. Tap Done.' }),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); stopMove(); } }, 'Done'),
+      cancel);
+  } else if (m) {
+    box = h('div', { class: 'card movecard on' },
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Moving' }), h('span', { class: 'tag ok', text: 'Since ' + time12(m.since) })),
+      h('p', { class: 'big' }, String(Math.floor((Date.now() - m.since) / 60000)), h('small', { text: 'min' })),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); stopMove(); } }, 'Done'),
+      cancel);
+  } else if (ask) {
+    box = h('div', { class: 'card movecard' },
+      h('p', { class: 'readout', text: ask.minutes + ' min logged. What was it?' }),
+      h('div', { class: 'chips' }, CONFIG.moveTypes.map(t => chip(t, () => { ask.move = t; UI.health.ask = null; commit(); }, { dot: HCOL.move }))),
+      h('button', { class: 'link', type: 'button', style: 'min-height:36px;padding:0', onclick: () => { UI.health.ask = null; render(); } }, 'Skip'));
+  } else {
+    const r = resetNow(), n = es.filter(e => e.reset).length;
+    box = [
+      h('div', { class: 'card movecard' },
+        h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); startMove(); } }, 'Start moving'),
+        h('p', { class: 'small', style: 'text-align:center', text: 'Tap when you head out or start, then Done when you stop. It times itself.' })),
+      r && h('div', { class: 'card movecard reset' },
+        h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Stuck? Quick reset' }), n ? h('span', { class: 'tag', text: n + ' today' }) : null),
+        h('p', { class: 'resettext' }, r.text, h('small', { text: ' · ' + r.minutes + ' min' })),
+        h('div', { class: 'row-btns' },
+          h('button', { class: 'btn', type: 'button', onclick: e => { pop(e.currentTarget); startMove({ text: r.text, minutes: r.minutes, type: r.type || 'Other' }); } }, 'Go'),
+          resetList().length > 1 && h('button', { class: 'btn ghost', type: 'button', onclick: () => { UI.health.resetPick = (UI.health.resetPick + 1) % resetList().length; render(); } }, 'Another'))),
+      h('button', { class: 'link acc', type: 'button', style: 'min-height:36px;padding:0;align-self:center', onclick: logMoveSheet }, 'Already moved? Log it'),
+    ];
+  }
   return h('div', { class: 'blk' },
     box,
     es.length
       ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, es.slice().reverse().map(e =>
           h('div', { class: 'tl tap', role: 'button', tabindex: '0', 'aria-label': 'Edit ' + e.move + ', ' + e.minutes + ' min', onclick: () => editMove(e) },
             h('span', { class: 't', text: time12(e.at) }),
-            h('span', { class: 'w' }, h('i', { class: 'dot', style: 'background:' + HCOL.move }), e.move),
+            h('span', { class: 'w' }, h('i', { class: 'dot', style: 'background:' + HCOL.move }), e.reset ? e.reset : e.move),
             h('span', { class: 'd', text: e.minutes + ' min' })))))
       : null);
 }

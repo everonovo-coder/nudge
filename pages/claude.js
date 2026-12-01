@@ -35,7 +35,7 @@ function nudgeUpdate() {
   const ns = recentNights(7).filter(x => x.ms);
   if (ns.length >= 2) L.push('Sleep, last 7 nights: ' + ns.length + ' logged, average ' + dur(sum(ns, x => x.ms) / ns.length));
   const mv = healthOn(k).filter(e => e.kind === 'move');
-  if (mv.length) L.push('Moved today: ' + sum(mv, e => e.minutes || 0) + ' min');
+  if (mv.length) { const rs = mv.filter(e => e.reset).length; L.push('Moved today: ' + sum(mv, e => e.minutes || 0) + ' min' + (rs ? ', ' + rs + ' quick reset' + (rs > 1 ? 's' : '') : '')); }
   L.push('');
   const meds = S.fuel.entries.filter(e => e.type === 'medication' && dayKey(e.at) === k).sort((a, b) => a.at - b.at);
   L.push('Meds today: ' + (meds.length ? meds.map(e => shortName(e.item) + (e.dose ? ' ' + e.dose + ' mg' : '') + ' at ' + time12(e.at)
