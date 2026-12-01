@@ -137,10 +137,15 @@ const at = s => new Date(s + '-05:00');
   ok('doctor summary has how it worked and what you noticed', sum.includes('How it worked (1 day rated): well 1, okay 0, not much 0.') && sum.includes('Noticed: appetite down (1).'), sum);
   // bedtime caffeine (no sleep logged → 11 pm from settings)
   await p.evaluate(() => { S.fuel.entries.push({ id: 'c1', type: 'caffeine', item: 'Coffee', mg: 96, at: Date.now() - 6 * 3600e3 }); save(); render(); });
-  const bc = await txt('.bedcaf');
-  ok('bedtime caffeine line with a one-more preview', /^At bedtime \(~11:00 pm\): ~\d+ mg/.test(bc) && bc.includes('One more 96 mg drink now: ~'), bc);
+  const aria = () => p.evaluate(() => document.querySelector('.cafsvg').getAttribute('aria-label'));
   const nums = await p.evaluate(() => { const bed = bedTs(); return [Math.round(cafAt(bed)), Math.round(cafAt(bed) + cafDose(96, (bed - Date.now()) / 36e5))]; });
-  ok('numbers match the model', bc.includes('~' + nums[0] + ' mg') && bc.includes('~' + nums[1] + ' mg at bedtime'), JSON.stringify(nums) + ' ' + bc);
+  let bc = await aria();
+  ok('curve gives bedtime caffeine (11 pm from settings), matching the model', bc.includes('About ' + nums[0] + ' mg at bedtime, 11:00 pm') && (await txt('.cafsvg .bedv')) === String(nums[0]), JSON.stringify(nums) + ' ' + bc);
+  await p.click('.nowfoot .more'); await p.waitForTimeout(150);
+  bc = await aria();
+  ok('+1 drink previews one more 96 mg drink at bedtime', bc.includes('or ' + nums[1] + ' mg with one more 96 mg drink now') && (await txt('.cafsvg .bedv')) === nums[0] + ' → ' + nums[1] && await p.locator('.cafsvg .ghost').count() === 1, bc);
+  await p.click('.nowfoot .more'); await p.waitForTimeout(150);
+  ok('tap again hides it', await p.locator('.cafsvg .ghost').count() === 0);
   // refill warning
   await p.evaluate(() => { myMeds()[0].pickup = '2026-11-05'; save(); render(); });
   ok('5 days left: amber, time to refill', (await txt('.mymed .mmr')).startsWith('5 days left') && await p.locator('.mymed .mmr.warn').count() === 1 && (await txt('.mymed .mmr')).includes('time to refill'), await txt('.mymed .mmr'));

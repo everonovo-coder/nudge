@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.10', date: 'Dec 1', items: [
+    'Fuel: Right now is mostly pictures now. Beside the gauge, Today shows what you’ve had against 400 mg as a bar that turns red at the limit.',
+    'Under it, a curve of caffeine through the day: solid up to now, dashed after. The dotted line is where it stops being felt, with the time it drops under it, and the moon is bedtime with what’s left then.',
+    'Tap +1 drink to see what one more of your usual drink now would do to the curve and to bedtime.',
+  ] },
   { v: '5.9.1', date: 'Dec 1', items: [
     'Fuel: the 400 mg daily limit moved off the gauge. It counts what you drink in a day, while the gauge shows what’s in your body now, so it’s now Had today beside the gauge, like 195 of 400 mg. It turns red at the limit.',
     'Under 87 mg is now called Felt until: about when your caffeine stops being felt.',

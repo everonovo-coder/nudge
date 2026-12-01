@@ -76,36 +76,93 @@ PAGES.fuel = {
   },
 };
 /* ── Hero: caffeine now and how far through each dose ───────────────────────── */
-// Right now: the caffeine gauge beside what medication is active.
+// Right now: the in-body gauge beside today's total, a curve of the day, then any active meds.
 function rightNow(k) {
-  const now = Date.now(), mg = cafAt(now);
-  // all the caffeine logged today, against the daily limit (Health Canada's adult maximum)
-  const had = entriesOn(k).reduce((n, e) => n + (e.type === 'caffeine' && e.mg ? e.mg : 0), 0);
-  let peak = 0, peakAt = null;
-  // sample every 5 minutes up to now, and now itself, so a recent drink always counts
-  const end = Math.min(now, dayStartTs(k) + 864e5), samples = [];
-  for (let t = dayStartTs(k); t < end; t += 5 * 60e3) samples.push(t);
-  samples.push(end);
-  samples.forEach(t => { const v = cafAt(t); if (v > peak) { peak = v; peakAt = t; } });
-  let under = null;
-  if (mg >= CONFIG.feltBelow) { for (let t = now; t < now + 30 * 3600e3; t += 5 * 60e3) if (cafAt(t) < CONFIG.feltBelow) { under = t; break; } }
+  const now = Date.now(), mg = cafAt(now), curve = cafCurve(k, now, mg);
   const meds = S.fuel.entries.filter(e => e.type === 'medication' && now - e.at < 24 * 3600e3 && now >= e.at).filter(e => {
     const i = MEDINFO[e.item]; return i && i.dur && now <= e.at + i.dur[1] * 36e5;
   }).sort((a, b) => a.at - b.at);
   return hud(null,
     h('span', { class: 'k', text: 'Right now' }),
-    h('div', { class: 'nowrow' },
-      gauge(mg),
-      h('div', { class: 'nowside' },
-        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Had today' }),
-          h('span', { class: 'v' + (had >= CONFIG.caffeineLimit ? ' over' : ''), text: Math.round(had) + ' of ' + CONFIG.caffeineLimit + ' mg' })),
-        h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Today’s peak' }), h('span', { class: 'v' }, peak >= 1 ? [Math.round(peak) + ' mg ', h('span', { class: 'nw', text: 'at ' + time12(peakAt) })] : '–')),
-        // under feltBelow mg a cup has about stopped being felt
-        under && h('div', { class: 'hcell' }, h('span', { class: 'k', text: 'Felt until' }), h('span', { class: 'v', text: '~' + time12(under) })))),
-    bedCafLine(now),
-    h('div', { class: 'medsnow' },
-      h('span', { class: 'k', text: 'Meds' }),
-      meds.length ? meds.map(medRow) : h('p', { class: 'v', style: 'font-weight:600;color:var(--fg)', text: 'No meds active' })));
+    h('div', { class: 'nowrow' }, gauge(mg), dayTotal(k)),
+    curve,
+    (curve || !meds.length) && h('div', { class: 'nowfoot' },
+      meds.length ? h('span') : h('p', { class: 'nomeds', text: 'No meds active' }),
+      curve && moreButton()),
+    meds.length > 0 && h('div', { class: 'medsnow' }, meds.map(medRow)));
+}
+// All the caffeine logged today against the daily limit (Health Canada's adult maximum). Red at the limit.
+function dayTotal(k) {
+  const lim = CONFIG.caffeineLimit, had = Math.round(entriesOn(k).reduce((n, e) => n + (e.type === 'caffeine' && e.mg ? e.mg : 0), 0));
+  return h('div', { class: 'daytot' + (had >= lim ? ' over' : ''), role: 'img', 'aria-label': had + ' of ' + lim + ' mg caffeine today' },
+    h('span', { class: 'k', text: 'Today' }),
+    h('div', { class: 'dtn' }, h('b', { text: String(had) }), h('small', { text: '/ ' + lim + ' mg' })),
+    h('div', { class: 'bar' }, h('i', { style: 'width:' + (clamp(had / lim, 0, 1) * 100).toFixed(1) + '%' })));
+}
+// Caffeine in the body across the day: solid up to now, dashed after. The dashed level line is
+// where a cup stops being felt; the moon is bedtime. "+1 drink" shows what one more now would do.
+function cafCurve(k, now, mgNow) {
+  const F = UI.fuel, bed = bedTs(now);
+  const drinks = entriesOn(k).filter(e => e.type === 'caffeine' && e.mg);
+  if (!drinks.length && mgNow < 1) return null;
+  const hr = 36e5, floorHr = t => { const d = new Date(t); d.setMinutes(0, 0, 0); return d.getTime(); };
+  const start = Math.max(dayStartTs(k), floorHr(Math.min(drinks.length ? drinks[0].at - hr : now, now - 3 * hr)));
+  const end = Math.max(bed + hr, now + 2 * hr);
+  const ref = S.fuel.usuals.find(u => u.type === 'caffeine' && u.mg) || CONFIG.drinks[0] || { mg: 96 };
+  const more = t => cafAt(t) + cafDose(ref.mg, (t - now) / hr);
+  const felt = CONFIG.feltBelow;
+  const pts = [];
+  let peak = 0;
+  for (let t = start; t < end + 1; t += 10 * 60e3) { const v = cafAt(t), g = F.more && t > now ? more(t) : v; pts.push([t, v, g]); peak = Math.max(peak, v, g); }
+  const W = Math.max(240, Math.min(560, window.innerWidth) - 68), TOP = 16, BOT = 84, H = 104;
+  const max = Math.max(150, Math.ceil(peak * 1.15 / 50) * 50);
+  const X = t => ((clamp(t, start, end) - start) / (end - start)) * W, Y = v => BOT - (clamp(v, 0, max) / max) * (BOT - TOP);
+  const path = list => list.map(([t, v], i) => (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
+  const past = pts.filter(p => p[0] <= now).concat([[now, mgNow]]), future = [[now, mgNow]].concat(pts.filter(p => p[0] > now));
+  const g = [];
+  // hour labels every 3 hours, leaving room for the moon
+  for (let t = floorHr(start) + hr; t < end; t += hr) {
+    const hh = new Date(t).getHours();
+    if (hh % 3 || Math.abs(X(t) - X(bed)) < 22 || X(t) < 10 || X(t) > W - 10) continue;
+    g.push(sv('text', { x: X(t).toFixed(1), y: H - 2, 'text-anchor': 'middle', text: (hh % 12 || 12) + (hh < 12 ? 'a' : 'p') }));
+  }
+  g.push(sv('line', { x1: 0, x2: W, y1: BOT, y2: BOT, stroke: 'var(--line2)', 'stroke-width': 1 }));
+  // the felt line
+  g.push(sv('line', { class: 'felt', x1: 0, x2: W, y1: Y(felt).toFixed(1), y2: Y(felt).toFixed(1), stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '2 4', opacity: 0.7 }));
+  g.push(sv('text', { x: 0, y: (Y(felt) - 4).toFixed(1), class: 'cs', text: 'felt' }));
+  // area and line
+  g.push(sv('path', { d: path(past) + `L${X(now).toFixed(1)} ${BOT}L${X(start).toFixed(1)} ${BOT}Z`, fill: COL.curve, opacity: 0.2 }));
+  g.push(sv('path', { d: path(future) + `L${W} ${BOT}L${X(now).toFixed(1)} ${BOT}Z`, fill: COL.curve, opacity: 0.07 }));
+  g.push(sv('path', { class: 'past', d: path(past), fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  g.push(sv('path', { class: 'ahead', d: path(future), fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'stroke-dasharray': '4 4', opacity: 0.8 }));
+  if (F.more) g.push(sv('path', { class: 'ghost', d: path(future.map(([t, , gv], i) => [t, i ? gv : mgNow])), fill: 'none', stroke: 'var(--fg2)', 'stroke-width': 1.5, 'stroke-dasharray': '1 3', 'stroke-linecap': 'round' }));
+  // felt until: where the curve drops under the felt line
+  let under = null;
+  if (mgNow >= felt) for (let t = now; t < now + 30 * hr; t += 5 * 60e3) if (cafAt(t) < felt) { under = t; break; }
+  if (under && under < end) {
+    const x = X(under);
+    g.push(sv('circle', { class: 'under', cx: x.toFixed(1), cy: Y(felt).toFixed(1), r: 3.5, fill: 'var(--raise)', stroke: COL.curve, 'stroke-width': 2 }));
+    g.push(sv('text', { x: clamp(x, 18, W - 18).toFixed(1), y: (Y(felt) + 15).toFixed(1), 'text-anchor': 'middle', class: 'cv', text: time12(under).replace(' ', '').replace(/m$/, '') }));
+  }
+  // bedtime: the moon on the axis, and what's left
+  if (bed > start && bed < end) {
+    const x = X(bed), left = cafAt(bed);
+    g.push(sv('line', { x1: x.toFixed(1), x2: x.toFixed(1), y1: TOP, y2: BOT, stroke: 'var(--line2)', 'stroke-width': 1 }));
+    g.push(sv('text', { x: x.toFixed(1), y: H - 2, 'text-anchor': 'middle', class: 'moon', text: '☾' }));
+    g.push(sv('circle', { class: 'bed', cx: x.toFixed(1), cy: Y(left).toFixed(1), r: 3.5, fill: COL.curve }));
+    const bedTxt = Math.round(left) + (F.more ? ' → ' + Math.round(more(bed)) : '');
+    g.push(sv('text', { x: x.toFixed(1), y: (Math.min(Y(left), F.more ? Y(more(bed)) : 99) - 8).toFixed(1), 'text-anchor': x > W - 30 ? 'end' : 'middle', class: 'cv bedv', text: bedTxt }));
+    if (F.more) g.push(sv('circle', { cx: x.toFixed(1), cy: Y(more(bed)).toFixed(1), r: 3, fill: 'var(--fg2)' }));
+  }
+  // now
+  g.push(sv('circle', { class: 'nowdot', cx: X(now).toFixed(1), cy: Y(mgNow).toFixed(1), r: 4.5, fill: COL.curve, stroke: 'var(--raise)', 'stroke-width': 2 }));
+  const aria = 'Caffeine through the day.' + (under ? ' Felt until about ' + time12(under) + '.' : '') + (bed > start && bed < end ? ' About ' + Math.round(cafAt(bed)) + ' mg at bedtime, ' + time12(bed) + (F.more ? ', or ' + Math.round(more(bed)) + ' mg with one more ' + Math.round(ref.mg) + ' mg drink now' : '') + '.' : '');
+  return sv('svg', { class: 'cafsvg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': aria }, g);
+}
+// One tap shows (or hides) one more of your usual drink on the curve.
+function moreButton() {
+  const F = UI.fuel, ref = S.fuel.usuals.find(u => u.type === 'caffeine' && u.mg) || CONFIG.drinks[0] || { mg: 96 };
+  return h('button', { class: 'mini more' + (F.more ? ' on' : ''), type: 'button', 'aria-pressed': F.more ? 'true' : 'false', 'aria-label': 'Show what one more ' + Math.round(ref.mg) + ' mg drink now would do', onclick: () => { F.more = !F.more; render(); } }, '+1 drink');
 }
 // Caffeine in the body now, 0 to gaugeMax mg. The daily limit is about intake, not what's in the body,
 // so it sits beside the gauge as "Had today", not on it.

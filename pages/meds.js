@@ -140,28 +140,6 @@ function bedTs(now = Date.now()) {
   const d = fromKey(dayKey(now)); d.setHours(0, 0, 0, 0);
   return d.getTime() + Number(mins) * 60e3;
 }
-function cupWords(mg) {
-  const r = mg / 96;
-  if (r < 0.15) return '';
-  if (r < 0.29) return ' (a quarter of a coffee)';
-  if (r < 0.42) return ' (a third of a coffee)';
-  if (r < 0.62) return ' (half a coffee)';
-  if (r < 0.9) return ' (most of a coffee)';
-  if (r < 1.25) return ' (a whole coffee)';
-  return ' (' + Math.round(r * 2) / 2 + ' coffees)';
-}
-function bedCafLine(now = Date.now()) {
-  const bed = bedTs(now);
-  if (now >= bed) return null;
-  const left = cafAt(bed);
-  if (new Date(now).getHours() < 12 && left < 15) return null;
-  const ref = S.fuel.usuals.find(u => u.type === 'caffeine' && u.mg) || CONFIG.drinks[0] || { mg: 96 };
-  const more = left + cafDose(ref.mg, (bed - now) / 36e5);
-  return h('div', { class: 'bedcaf' },
-    h('span', null, 'At bedtime (~' + time12(bed) + '): ', h('b', { text: '~' + Math.round(left) + ' mg' }), cupWords(left)),
-    h('span', { class: 'small', text: 'One more ' + Math.round(ref.mg) + ' mg drink now: ~' + Math.round(more) + ' mg at bedtime' }));
-}
-
 /* ── The Fuel tile on Home ───────────────────────────────── */
 function fuelTile(now = Date.now()) {
   const meds = myMeds();
