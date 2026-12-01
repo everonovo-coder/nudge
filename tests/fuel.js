@@ -28,42 +28,58 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
       warn: getComputedStyle(document.documentElement).getPropertyValue('--warn').trim(), box: g.getBoundingClientRect().right,
       hud: document.querySelector('.hud').getBoundingClientRect().right, now: +g.querySelector('.gn').dataset.count, wide: document.documentElement.scrollWidth };
   });
-  const had = () => p.evaluate(() => { const c = [...document.querySelectorAll('.nowside .hcell')].find(x => x.querySelector('.k').textContent === 'Had today'); return c && { text: c.querySelector('.v').textContent, over: c.querySelector('.v').classList.contains('over'), red: getComputedStyle(c.querySelector('.v')).color }; });
+  const tot = () => p.evaluate(() => { const d = document.querySelector('.daytot'); return { n: d.querySelector('b').textContent, of: d.querySelector('small').textContent, over: d.classList.contains('over'), w: d.querySelector('.bar i').style.width, red: getComputedStyle(d.querySelector('b')).color }; });
+  const curve = () => p.evaluate(() => {
+    const c = document.querySelector('.cafsvg'); if (!c) return null;
+    const vb = c.viewBox.baseVal, r = c.getBoundingClientRect(), dot = c.querySelector('.nowdot'), bed = c.querySelector('.bed'), felt = c.querySelector('line.felt'), un = c.querySelector('.under');
+    return { w: vb.width, right: r.right, labels: [...c.querySelectorAll('text')].map(x => x.textContent), now: dot && [+dot.getAttribute('cx'), +dot.getAttribute('cy')], bed: bed && [+bed.getAttribute('cx'), +bed.getAttribute('cy')], feltY: felt && +felt.getAttribute('y1'),
+      under: un && [+un.getAttribute('cx'), +un.getAttribute('cy')], aria: c.getAttribute('aria-label'), words: c.textContent.replace(/[\d:apm☾→\s]/g, '') };
+  });
+  const card = () => p.evaluate(() => document.querySelector('.hud').innerText);
 
   // Morning, two drinks in
   await at('2026-12-01T10:20:00', [[ET('2026-12-01T07:40:00'), 135], [ET('2026-12-01T08:50:00'), 60]]);
   let g = await geo();
-  ok('fill length matches the mg in the body now', Math.abs(share(...g.fill) - g.now / 500) < 0.005, share(...g.fill).toFixed(3) + ' vs ' + (g.now / 500).toFixed(3));
+  ok('gauge fill matches the mg in the body now', Math.abs(share(...g.fill) - g.now / 500) < 0.005, share(...g.fill).toFixed(3) + ' vs ' + (g.now / 500).toFixed(3));
   ok('no daily-limit mark on the in-body gauge', g.marks === 0);
-  let hd = await had();
-  ok('Had today: everything drunk today, against 400 mg', hd && hd.text === '195 of 400 mg' && !hd.over, JSON.stringify(hd));
+  let t = await tot();
+  ok('Today: 195 / 400 mg with a bar about half full', t.n === '195' && t.of === '/ 400 mg' && t.w === '48.8%' && !t.over, JSON.stringify(t));
   ok('Fuel warn colour is the red from the design note', g.warn === '#e5776a');
-  ok('gauge fits inside the card', g.box <= g.hud);
+  let c = await curve();
+  // today's peak (161 mg) puts the top of the plot at 200 mg; the plot runs from y 84 (0 mg) up to y 16
+  ok('curve: now dot sits on the curve at the gauge value', c.now && Math.abs(c.now[1] - (84 - g.now / 200 * 68)) < 1.5, JSON.stringify(c.now));
+  ok('curve: felt-until dot sits on the felt line, labelled with the time', c.under && Math.abs(c.under[1] - c.feltY) < 0.1 && c.labels.includes('2:10p') && c.aria.includes('Felt until about 2:10 pm'), JSON.stringify(c.labels));
+  ok('curve: bedtime moon and what is left then', c.bed && c.labels.includes('☾') && c.labels.includes('25') && c.aria.includes('About 25 mg at bedtime, 11:00 pm'), c.aria);
+  ok('curve: only one word on it (felt)', c.words === 'felt', c.words);
+  ok('card is short: no old text lines', !/Had today|Today’s peak|Felt until|At bedtime|One more/.test(await card()), await card());
+  ok('curve fits inside the card', c.right <= g.hud + 0.5 && g.box <= g.hud);
   ok('nothing scrolls sideways at 360', g.wide <= 360, String(g.wide));
-  const side = await p.textContent('.nowside');
-  ok('"Felt until" replaces "Under 87 mg"', side.includes('Felt until') && !side.includes('Under 87'), side);
-  ok('peak time stays on one line', await p.evaluate(() => { const s = document.querySelector('.nowside .nw'); return !!s && /^at \d{1,2}:\d\d (am|pm)$/.test(s.textContent) && getComputedStyle(s).whiteSpace === 'nowrap'; }));
-  ok('bedtime: about a quarter of a coffee says a quarter', /~2\d mg \(a quarter of a coffee\)/.test(await p.textContent('.bedcaf')), await p.textContent('.bedcaf'));
-  await p.locator('.hud').first().screenshot({ path: OUT + '/fuel-gauge.png' });
+  await p.click('.nowfoot .more'); await p.waitForTimeout(150);
+  c = await curve();
+  ok('+1 drink: ghost curve and bedtime before → after', c.labels.includes('25 → 43') && await p.locator('.cafsvg .ghost').count() === 1 && (await p.getAttribute('.nowfoot .more', 'aria-pressed')) === 'true', JSON.stringify(c.labels));
+  await p.locator('.hud').first().screenshot({ path: OUT + '/fuel-now.png' });
 
-  // Late afternoon: under the felt line, so the fill turns warn red and Felt until goes away
+  // Late afternoon: under the felt line, so the gauge turns warn red and there's no felt-until dot
   await at('2026-12-01T16:30:00', [[ET('2026-12-01T07:40:00'), 135], [ET('2026-12-01T08:50:00'), 60]]);
-  g = await geo();
-  ok('low: fill turns warn red', g.fillColor === 'var(--warn)' && g.now < 87);
-  ok('low: no Felt until', !(await p.textContent('.nowside')).includes('Felt until'));
+  g = await geo(); c = await curve();
+  ok('low: gauge fill turns warn red', g.fillColor === 'var(--warn)' && g.now < 87);
+  ok('low: no felt-until dot', !c.under);
 
   // Over the daily limit
   await at('2026-12-01T13:00:00', [[ET('2026-12-01T09:00:00'), 200], [ET('2026-12-01T10:00:00'), 200], [ET('2026-12-01T11:00:00'), 200]]);
-  g = await geo();
-  hd = await had();
-  ok('high: Had today at the limit turns red', hd.text === '600 of 400 mg' && hd.over && hd.red === 'rgb(229, 119, 106)', JSON.stringify(hd));
+  g = await geo(); t = await tot();
+  ok('high: Today at the limit turns red, bar full', t.n === '600' && t.over && t.w === '100%' && t.red === 'rgb(229, 119, 106)', JSON.stringify(t));
   ok('high: gauge shows the in-body level', g.now > 400 && Math.abs(share(...g.fill) - g.now / 500) < 0.005);
+  await p.locator('.hud').first().screenshot({ path: OUT + '/fuel-high.png' });
 
-  // Yesterday's drinks count in the body but not in Had today
+  // Yesterday's drinks count in the body but not in Today
   await at('2026-12-02T08:00:00', [[ET('2026-12-01T21:00:00'), 200], [ET('2026-12-02T07:30:00'), 96]]);
-  hd = await had();
-  ok('Had today only counts today', hd && hd.text === '96 of 400 mg', JSON.stringify(hd));
-  await p.locator('.hud').first().screenshot({ path: OUT + '/fuel-gauge-high.png' });
+  t = await tot();
+  ok('Today only counts today', t.n === '96', JSON.stringify(t));
+
+  // Nothing at all: no curve and no button, just the gauge, the total and the meds line
+  await at('2026-12-02T08:00:00', []);
+  ok('nothing logged: no curve, no +1 drink', await p.locator('.cafsvg').count() === 0 && await p.locator('.nowfoot .more').count() === 0 && (await card()).includes('No meds active'));
 
   console.log(R.join('\n'));
   console.log('errors: ' + (errs.length ? errs.join(' | ') : 'none'));

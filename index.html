@@ -341,8 +341,6 @@ textarea.field{resize:vertical;line-height:1.4}
 .mmr.warn{color:var(--warn)}
 .medrow .wo{margin:0;font-size:14px;color:var(--muted)}
 .medrow .wo.soon{color:var(--warn)}
-.bedcaf{display:flex;flex-direction:column;gap:2px;padding-top:12px;border-top:1px solid var(--line2);font-size:15px;color:var(--fg2)}
-.bedcaf b{color:var(--fg);font-weight:600}
 .gcard{padding:0}
 .gcard summary{list-style:none;display:flex;flex-direction:column;gap:2px;padding:16px 48px 16px 18px;position:relative;cursor:pointer}
 .gcard summary::-webkit-details-marker{display:none}
@@ -395,9 +393,22 @@ textarea.field{resize:vertical;line-height:1.4}
 .gauge .gn{font:600 32px var(--sans);fill:var(--fg)}
 .gauge .gu{font:500 13px var(--sans);fill:var(--muted)}
 .gauge .gs{font:12px var(--sans);fill:var(--muted)}
-.nowside .v.over{color:var(--warn)}
-.nw{white-space:nowrap}
-.nowside{display:flex;flex-direction:column;gap:12px}
+.daytot{display:flex;flex-direction:column;gap:6px;min-width:0}
+.daytot .dtn{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.daytot .dtn b{font:600 34px/1 var(--sans);letter-spacing:-.02em;color:var(--fg)}
+.daytot .dtn small{font:500 14px var(--sans);color:var(--muted)}
+.daytot .bar i{background:#8fb8a6}
+.daytot.over .dtn b{color:var(--warn)}
+.daytot.over .bar i{background:var(--warn)}
+.nowfoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nowfoot .mini{min-height:36px;padding:0 12px;font-size:13px}
+.nowfoot .mini.on{border-color:var(--accent-line);color:var(--accent);background:var(--accent-soft)}
+.cafsvg{width:100%;display:block;overflow:visible}
+.cafsvg text{font:12px var(--sans);fill:var(--muted)}
+.cafsvg text.cs{font-size:11px}
+.cafsvg text.cv{fill:var(--fg2);font:600 12px var(--sans)}
+.cafsvg text.moon{fill:var(--fg2);font-size:13px}
+.nomeds{margin:0;font-size:14px;color:var(--muted)}
 .medsnow{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line2)}
 .medsnow .medrow{border-top:0;padding-top:0}
 
@@ -456,18 +467,18 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.9.1"></script>
-<script src="core.js?v=5.9.1"></script>
-<script src="pages/home.js?v=5.9.1"></script>
-<script src="pages/stuck.js?v=5.9.1"></script>
-<script src="pages/rest.js?v=5.9.1"></script>
-<script src="pages/fuel.js?v=5.9.1"></script>
-<script src="pages/meds.js?v=5.9.1"></script>
-<script src="pages/health.js?v=5.9.1"></script>
-<script src="pages/balance.js?v=5.9.1"></script>
-<script src="pages/more.js?v=5.9.1"></script>
-<script src="pages/notes.js?v=5.9.1"></script>
-<script src="pages/claude.js?v=5.9.1"></script>
+<script src="settings.js?v=5.10"></script>
+<script src="core.js?v=5.10"></script>
+<script src="pages/home.js?v=5.10"></script>
+<script src="pages/stuck.js?v=5.10"></script>
+<script src="pages/rest.js?v=5.10"></script>
+<script src="pages/fuel.js?v=5.10"></script>
+<script src="pages/meds.js?v=5.10"></script>
+<script src="pages/health.js?v=5.10"></script>
+<script src="pages/balance.js?v=5.10"></script>
+<script src="pages/more.js?v=5.10"></script>
+<script src="pages/notes.js?v=5.10"></script>
+<script src="pages/claude.js?v=5.10"></script>
 <script>boot();</script>
 </body>
 </html>

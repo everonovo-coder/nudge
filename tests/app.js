@@ -100,7 +100,7 @@ const txt = (p, s) => p.textContent(s);
   /* FUEL */
   await p.click('.ptile.t-fuel');
   ok('fuel: Right now with gauge, peak and meds side', (await txt(p, '.hud')).includes('Right now') && (await p.locator('.gauge').count()) === 1 && (await txt(p, '.hud')).includes('No meds active'));
-  ok('daily limit sits beside the gauge as Had today, not on it', (await p.locator('.gauge line').count()) === 0 && (await txt(p, '.nowside')).includes('Had today'));
+  ok('today total sits beside the gauge, not on it', (await p.locator('.gauge line').count()) === 0 && (await txt(p, '.daytot')).includes('/ 400 mg'));
   await openSec(p, 'Something else');
   await p.selectOption('[data-keep="f-drink"]', 'Coffee, brewed (1 cup)');
   ok('drink preset fills mg', (await p.inputValue('[data-keep="f-mg"]')) === '96');
@@ -119,7 +119,7 @@ const txt = (p, s) => p.textContent(s);
   await p.locator('.chip.acc', { hasText: 'Coffee' }).click();
   ok('usual chip logs', (await st(p)).fuel.entries.length === 3);
   ok('recent chips list other recent items', (await p.locator('.chip', { hasText: 'Concerta' }).count()) >= 1);
-  ok('today peak shown', (await txt(p, '.nowside')).includes('peak'));
+  ok('caffeine curve shown once there is caffeine', (await p.locator('.cafsvg').count()) === 1);
   // edit a time from Today's list
   await p.locator('.card.list-card .tl', { hasText: 'Concerta' }).locator('button.t').click();
   const ti = p.locator('.card.list-card input[type=time]');
