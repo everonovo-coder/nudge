@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.1';
+const VERSION = '5.2';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -29,6 +29,7 @@ function fresh() {
     money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true },
     notes: { pattern: '' },
     lastBackup: null,
+    seenVersion: VERSION, // the version whose "Updated to" line was shown (see pages/notes.js)
   };
 }
 
@@ -55,6 +56,8 @@ function upgrade(s) {
     delete s.logs;
     s.fuel = f; s.health = hl; s.v = 2;
   }
+  // Data saved before patch notes existed came from V5.1 or earlier, so Home shows "Updated to" once.
+  if (s.seenVersion === undefined) s.seenVersion = '5.1';
   const base = fresh();
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
   for (const k of ['fuel', 'health', 'money', 'notes', 'rest']) s[k] = Object.assign({}, base[k], s[k]);

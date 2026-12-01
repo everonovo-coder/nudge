@@ -67,7 +67,8 @@ async function restore(f) {
     if (!s || !(s.v === 1 || s.v === 2) || !Array.isArray(s.musts)) throw new Error('not a backup');
     const when = s.lastBackup ? ' from ' + dayLabel(dayKey(s.lastBackup)) : '';
     if (!confirm('Replace everything on this device with the backup' + when + '?')) return;
-    S = upgrade(s); commit(); toast('Backup restored.');
+    const seen = S.seenVersion;
+    S = upgrade(s); S.seenVersion = seen; commit(); toast('Backup restored.');
   } catch (e) { toast('That file isn’t a Nudge backup.'); }
 }
 function eraseAll() {

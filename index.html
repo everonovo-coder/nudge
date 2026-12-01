@@ -14,6 +14,7 @@
   - pages/health.js  Health: sleep, meals, movement
   - pages/balance.js Balance: money, goals, game shelf
   - pages/more.js    Backup: backup, restore, install, storage
+  - pages/notes.js   Patch notes (tap the version on Home)
   manifest.webmanifest, sw.js, icons/, fonts/ only help it install and work offline.
 -->
 <html lang="en" data-tab="today">
@@ -301,7 +302,14 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 /* ── Home ───────────────────────────────────────────────────── */
 .htop{display:flex;align-items:center;gap:12px;min-height:52px}
 .brandline{display:flex;align-items:baseline;gap:7px;min-width:0}
-.brandline .ver{font:500 13px var(--sans);color:var(--muted);white-space:nowrap}
+.brandline .ver{padding:4px 0;border:0;background:none;font:500 13px var(--sans);color:var(--muted);white-space:nowrap;text-decoration:underline dotted;text-underline-offset:3px}
+.updated{flex-direction:row;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-color:var(--accent-line);background:var(--accent-soft)}
+.updated .un{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:44px;justify-content:center;border:0;background:none;text-align:left;color:var(--fg2);font-size:14px}
+.updated .un b{font-weight:600;font-size:16px;color:var(--fg)}
+.note-card{gap:6px}
+.note-card.cur{border-color:var(--accent-line)}
+.note-card .nv{font:600 18px var(--sans);color:var(--fg)}
+.notes{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--fg2)}
 .htop .sp{flex:1}
 .lvb{min-height:36px;padding:0 12px;border:1px solid var(--accent-line);border-radius:999px;background:var(--accent-soft);font:500 14px var(--sans);color:var(--fg2)}
 .lvb b{color:var(--fg);font-weight:600}
@@ -391,15 +399,16 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.1"></script>
-<script src="core.js?v=5.1"></script>
-<script src="pages/home.js?v=5.1"></script>
-<script src="pages/stuck.js?v=5.1"></script>
-<script src="pages/rest.js?v=5.1"></script>
-<script src="pages/fuel.js?v=5.1"></script>
-<script src="pages/health.js?v=5.1"></script>
-<script src="pages/balance.js?v=5.1"></script>
-<script src="pages/more.js?v=5.1"></script>
+<script src="settings.js?v=5.2"></script>
+<script src="core.js?v=5.2"></script>
+<script src="pages/home.js?v=5.2"></script>
+<script src="pages/stuck.js?v=5.2"></script>
+<script src="pages/rest.js?v=5.2"></script>
+<script src="pages/fuel.js?v=5.2"></script>
+<script src="pages/health.js?v=5.2"></script>
+<script src="pages/balance.js?v=5.2"></script>
+<script src="pages/more.js?v=5.2"></script>
+<script src="pages/notes.js?v=5.2"></script>
 <script>boot();</script>
 </body>
 </html>

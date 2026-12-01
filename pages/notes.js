@@ -1,0 +1,83 @@
+'use strict';
+/* =====================================================================
+   PATCH NOTES: what changed in each version, newest first.
+   Open it by tapping the version next to the title on Home.
+   When you release a new version, add it at the top of NOTES.
+   ===================================================================== */
+const NOTES = [
+  { v: '5.2', date: 'Dec 1', items: [
+    'Patch notes: tap the version next to the title on Home to see what changed in each version.',
+    'After an update, Home shows "Updated to" with the new version once, with a link to what’s new.',
+  ] },
+  { v: '5.1', date: 'Nov 30', items: [
+    'XP comes from musts only, including XP carried over from the old Nudge. Check-in and Lock In points are no longer counted.',
+  ] },
+  { v: '5.0', date: 'Nov 30', items: [
+    'Home tiles show a live line: money to spend, what’s active in Fuel, last night’s sleep, your Stuck step.',
+    'Coming up items can have a date. They sort by date and move to Today on their day.',
+    'Tap any item to edit it, change its date, make it the must, add it to your calendar, or delete it.',
+    'Add to calendar saves an all-day event with a 9 am reminder for your calendar app.',
+    'No must yet? Your oldest items are offered as one-tap picks.',
+    'After the must is done, the next thing from Today shows with a Done button.',
+    'From 6 pm, Plan tomorrow: set tomorrow’s must and sort what’s left into Tomorrow, Later or Drop.',
+    'Date and time under the title, icons on the tiles, counts on Today and Coming up.',
+  ] },
+  { v: '4.8', date: 'Nov 30', items: ['The version lines up with the title.'] },
+  { v: '4.7', date: 'Nov 30', items: ['Pull down from the top of a page and let go to refresh.'] },
+  { v: '4.6', date: 'Nov 30', items: ['The version shows next to the title on Home.'] },
+  { v: '4.5', date: 'Nov 30', items: [
+    'Nudge checks for updates when you come back to it and switches to the new version by itself, never while you’re typing.',
+  ] },
+  { v: '4.4', date: 'Nov 30', items: [
+    'Add links: a link (or code pasted on the Backup page) adds a must and items without replacing anything.',
+    'Done always shows your 5 most recent items.',
+  ] },
+  { v: '4.3', date: 'Nov 30', items: [
+    'Health: last night is your most recent sleep, whatever time you woke. Each bar sits under the day you woke up.',
+  ] },
+  { v: '4.2', date: 'Nov 30', items: [
+    'Fuel: the log form shows right away when there’s nothing to tap yet, and stays open after you use it.',
+    '"Back to now" only appears after you change the time.',
+  ] },
+  { v: '4.1', date: 'Nov 30', items: [
+    'Fixed Fuel breaking right after an update. Each update now loads as a matched set of files.',
+    'If a page ever hits an error, it says so on screen instead of breaking.',
+  ] },
+  { v: '4.0', date: 'Nov 30', items: [
+    'Rebuilt to match your Nudge: Home as the hub with tiles, Status for your level, a Rest page with the dial.',
+    'Fuel leads with Right now: the caffeine gauge beside what medication is active.',
+    'Health is sleep and movement only. Stuck has the step ring. Balance is back to the Nov 28 layout.',
+    'Check-in, the bottom tab bar and food logging are gone.',
+  ] },
+  { v: '3.0', date: 'Nov 30', items: [
+    'Friendlier look: rounded cards, plain wording, bigger text.',
+    'Fixed the bottom bar jumping while scrolling, in Samsung Internet and in Firefox.',
+  ] },
+  { v: '2.0', date: 'Nov 30', items: ['Brought over Fuel, Health, Balance and Stuck from the old Nudge pages.'] },
+  { v: '1.0', date: 'Nov 30', items: [
+    'First version that runs on the phone with no Claude: one must a day, quick logs, Rest, works offline, backup and restore.',
+  ] },
+];
+
+PAGES.notes = {
+  theme: 'home',
+  render() {
+    S.seenVersion = VERSION; save();
+    return [
+      pageHead('Patch notes', 'You’re on V' + VERSION),
+      NOTES.map(n => h('section', { class: 'card note-card' + (n.v === VERSION ? ' cur' : '') },
+        h('div', { class: 'qhead' },
+          h('span', { class: 'nv', text: 'V' + n.v }),
+          h('span', { class: 'k', text: n.v === VERSION ? 'This version · ' + n.date : n.date })),
+        h('ul', { class: 'notes' }, n.items.map(t => h('li', { text: t }))))),
+    ];
+  },
+};
+
+// After an update, Home shows a one-time line with the new version. Never on a first install.
+function updatedNote() {
+  if (!S.seenVersion || S.seenVersion === VERSION) return null;
+  return h('div', { class: 'card updated' },
+    h('button', { class: 'un', type: 'button', onclick: () => go('notes') }, h('b', { text: 'Updated to V' + VERSION }), h('span', { text: 'See what’s new ›' })),
+    h('button', { class: 'x', type: 'button', 'aria-label': 'Dismiss', onclick: () => { S.seenVersion = VERSION; commit(); } }, '×'));
+}

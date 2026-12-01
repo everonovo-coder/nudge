@@ -55,7 +55,7 @@ PAGES.home = {
     const pct = clamp((x.xp - L.lo) / (L.hi - L.lo), 0, 1) * 100;
     return [
       h('div', { class: 'htop' },
-        h('div', { class: 'brandline' }, h('h1', { class: 'ttl', text: CONFIG.name }), h('span', { class: 'ver', text: 'V' + VERSION })),
+        h('div', { class: 'brandline' }, h('h1', { class: 'ttl', text: CONFIG.name }), h('button', { class: 'ver', type: 'button', 'aria-label': 'Version ' + VERSION + ', patch notes', onclick: () => go('notes') }, 'V' + VERSION)),
         h('button', { class: 'lvb', type: 'button', onclick: () => go('status') }, 'Level ', h('b', { text: String(L.n) }), ' \u203a'),
         h('span', { class: 'sp' }),
         h('button', { class: 'restpill' + (S.rest.on ? ' on' : ''), type: 'button', onclick: () => go('rest') },
@@ -63,6 +63,7 @@ PAGES.home = {
       h('p', { class: 'hdate', text: shortDate(k) + ' \u00b7 ' + time12(Date.now()) }),
       h('button', { class: 'xpbar', type: 'button', 'aria-label': 'Level ' + L.n + ', ' + x.xp + ' XP, ' + (L.hi - x.xp) + ' XP to Level ' + (L.n + 1), onclick: () => go('status') },
         h('i', { style: 'width:' + pct.toFixed(1) + '%' })),
+      updatedNote(),
       mustCard(k),
       planCard(k),
       h('div', { class: 'tiles4' }, [['balance', 'Balance'], ['fuel', 'Fuel'], ['health', 'Health'], ['stuck', 'Stuck']].map(([id, label]) =>
