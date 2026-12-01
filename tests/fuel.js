@@ -47,7 +47,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   let t = await tot();
   ok('Caffeine today: 195 / 400 mg with a bar about half full', t.n === '195' && t.of === '/ 400 mg' && t.w === '48.8%' && !t.over && (await p.textContent('.daytot .k')) === 'Caffeine today', JSON.stringify(t));
   ok('Fuel warn colour is the red from the design note', g.warn === '#e5776a');
-  ok('no meds: one quiet line first, caffeine after', /^Right now\s+No meds active/.test(await card()), await card());
+  ok('no meds: Add my med is right in Right now, caffeine after', /^Right now\s+Add your med/.test(await card()) && await p.locator('.hud .addmed .btn.primary', { hasText: 'Add my med' }).count() === 1, await card());
   let c = await chart();
   ok('one chart on the page, right after Right now', c && c.n === 1 && (await secs())[0] === 'Timeline', (await secs()).join(','));
   ok('chart says what the mg is', c.labels.some(l => / mg caffeine$/.test(l)));
@@ -74,13 +74,22 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   ok('caffeine comes after the meds', await p.evaluate(() => { const m = document.querySelector('.hud .mymeds'), n = document.querySelector('.hud .nowrow'); return !!(m.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   ok('no separate My meds section once a med is set', !(await secs()).includes('My meds'));
   ok('chart has the med lane', (await chart()).labels.some(l => l.startsWith('Concerta 8:00 am')));
+  ok('meds sit on top of the chart, as on the page: med lane above the caffeine curve', await p.evaluate(() => {
+    const c = document.querySelector('svg.chart'), lane = [...c.querySelectorAll('text')].find(t => t.textContent.startsWith('Concerta')), top = [...c.querySelectorAll('text')].find(t => / mg caffeine$/.test(t.textContent));
+    const felt = [...c.querySelectorAll('text')].find(t => t.textContent === 'Caffeine felt');
+    return +lane.getAttribute('y') < +top.getAttribute('y') && +top.getAttribute('y') < +felt.getAttribute('y');
+  }));
+  ok('caffeine is one colour: gauge, Caffeine today bar and chart curve all orange', await p.evaluate(() => {
+    const g = document.querySelectorAll('.gauge path')[1].getAttribute('stroke'), bar = getComputedStyle(document.querySelector('.daytot .bar i')).backgroundColor, curve = document.querySelector('svg.chart .past').getAttribute('stroke');
+    return g === '#e76624' && curve === '#e76624' && bar === 'rgb(231, 102, 36)';
+  }));
   await p.locator('.hud').first().screenshot({ path: OUT + '/fuel-now.png' });
 
   // Over the daily limit
   await at('2026-12-01T13:00:00', [[ET('2026-12-01T09:00:00'), 200], [ET('2026-12-01T10:00:00'), 200], [ET('2026-12-01T11:00:00'), 200]]);
   g = await geo(); t = await tot();
   ok('high: Caffeine today at the limit turns red, bar full', t.n === '600' && t.over && t.w === '100%' && t.red === 'rgb(229, 119, 106)', JSON.stringify(t));
-  ok('high: gauge shows the in-body level, calm colour', g.now > 400 && Math.abs(share(...g.fill) - g.now / 500) < 0.005 && g.fillColor === '#8fb8a6');
+  ok('high: gauge shows the in-body level, calm colour', g.now > 400 && Math.abs(share(...g.fill) - g.now / 500) < 0.005 && g.fillColor === '#e76624');
 
   // Yesterday's drinks count in the body but not in Caffeine today
   await at('2026-12-02T08:00:00', [[ET('2026-12-01T21:00:00'), 200], [ET('2026-12-02T07:30:00'), 96]]);
@@ -89,7 +98,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
 
   // Nothing at all
   await at('2026-12-02T08:00:00', []);
-  ok('nothing logged: the chart says so, meds line still shows', (await p.textContent('#app')).includes('Nothing logged on this day.') && (await card()).includes('No meds active'));
+  ok('nothing logged: the chart says so, meds line still shows', (await p.textContent('#app')).includes('Nothing logged on this day.') && (await card()).includes('Add my med'));
 
   /* Editing logs and usuals */
   await p.clock.setFixedTime(new Date(ET('2026-12-01T10:20:00')));
@@ -146,8 +155,9 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await p.fill('[data-keep="fu-mg"]', '190'); await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
   ok('usual mg saved, past entries unchanged', (await p.evaluate(() => S.fuel.usuals[0].mg)) === 190 && (await fe())[0].mg === 150);
   await p.locator('.chip.edit', { hasText: 'Test brew' }).click(); await p.waitForTimeout(200);
-  await p.click('.sheet .btn:has-text("Remove")'); await p.waitForTimeout(300);
-  ok('Remove takes the usual away', (await p.evaluate(() => S.fuel.usuals.length)) === 0);
+  ok('usual sheet reads Edit usual', (await p.textContent('.sheet h2')) === 'Edit usual');
+  await p.click('.sheet .btn:has-text("Delete")'); await p.waitForTimeout(300);
+  ok('Delete takes the usual away', (await p.evaluate(() => S.fuel.usuals.length)) === 0);
   await p.click('#toast button'); await p.waitForTimeout(200);
   ok('Undo brings the usual back', (await p.evaluate(() => S.fuel.usuals.length)) === 1);
   await p.click('.qhead button:has-text("Done")');
@@ -157,6 +167,26 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await p.locator('.sheet').screenshot({ path: OUT + '/fuel-edit-med.png' });
   await p.locator('.sheet .x').click(); await p.waitForTimeout(200);
   ok('nothing scrolls sideways with a sheet', await p.evaluate(() => document.documentElement.scrollWidth) <= 360);
+
+  /* Past days: the list under Log follows the chart's day */
+  await p.evaluate(() => {
+    S.fuel.meds.push({ id: 'm1', item: 'Concerta (methylphenidate)', dose: 18, time: '08:00' });
+    S.fuel.entries.push({ id: 'y1', type: 'caffeine', item: 'Late cola', mg: 40, at: new Date('2026-11-30T20:00:00-05:00').getTime() });
+    commit();
+  });
+  ok('Recent chips leave out your own med (it has Took it)', await p.locator('.chip', { hasText: 'Concerta' }).count() === 0 && await p.locator('.tookit, .mymed .link', { hasText: /Took it|Another dose/ }).count() === 1);
+  ok('the list starts on today', (await p.locator('#app .sec .sl', { hasText: /^Today$/ }).count()) === 1 && await row('Late cola').count() === 0);
+  await p.click('.mini:has-text("Prev")'); await p.waitForTimeout(200);
+  ok('Prev: the list shows yesterday, labelled', (await p.locator('#app .sec .sl', { hasText: 'Mon Nov 30' }).count()) === 1 && await row('Late cola').count() === 1 && await row('Test brew').count() === 0, (await secs()).join(','));
+  await row('Late cola').click(); await p.waitForTimeout(200);
+  await p.fill('[data-keep="fe-time"]', '19:15'); await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  ok('a past entry keeps its day when its time changes', (await p.evaluate(() => S.fuel.entries.find(e => e.id === 'y1').at)) === ET('2026-11-30T19:15:00'));
+  await row('Late cola').click(); await p.waitForTimeout(200);
+  await p.click('.sheet .btn:has-text("Delete")'); await p.waitForTimeout(300);
+  ok('a past entry can be deleted', (await p.evaluate(() => S.fuel.entries.some(e => e.id === 'y1'))) === false);
+  await p.click('.mini:has-text("Next")'); await p.waitForTimeout(200);
+  ok('Next comes back to today', (await p.locator('#app .sec .sl', { hasText: /^Today$/ }).count()) === 1);
+  ok('no Last 7 days section on Fuel', !(await secs()).includes('Last 7 days'));
 
   console.log(R.join('\n'));
   console.log('errors: ' + (errs.length ? errs.join(' | ') : 'none'));

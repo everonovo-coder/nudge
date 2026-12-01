@@ -118,7 +118,7 @@ const MONEY = {
   await p.goBack(); await sheetGone();
   // Delete from the sheet, with Undo
   await sec('Entries').locator('.tl .eb', { hasText: 'Snack' }).click(); await p.waitForTimeout(250);
-  await p.click('.sheet .btn:has-text("Delete entry")'); await sheetGone();
+  await p.click('.sheet .btn:has-text("Delete")'); await sheetGone();
   ok('delete from the sheet', !(await st()).entries.some(e => e.note === 'Snack'));
   await p.click('#toast button'); await p.waitForTimeout(200);
   ok('Undo brings it back', (await st()).entries.some(e => e.note === 'Snack'));

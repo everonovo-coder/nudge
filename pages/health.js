@@ -145,7 +145,8 @@ function editNight(r, k) {
     const up = field({ 'data-keep': 'n-up', type: 'time', value: r ? hm(r.end) : '07:30', 'aria-label': 'Got up' });
     return h('div', { class: 'form' },
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Night of' }), day),
-      h('div', { class: 'frow' }, h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Went to bed' }), bed), h('div', { class: 'form', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'Got up' }), up)),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Went to bed' }), bed),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Got up' }), up),
       h('p', { class: 'small', text: 'A bedtime after midnight still counts as that night.' }),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         if (!day.value || !bed.value || !up.value) return;
@@ -163,8 +164,8 @@ function editNight(r, k) {
       } }, 'Save night'),
       r && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
         const before = S.rests.slice(); S.rests = S.rests.filter(x => !r.pieces.includes(x)); commit(); closeSheet();
-        toast('Night deleted.', () => { S.rests = before; commit(); });
-      } }, 'Delete night'));
+        toast('Deleted.', () => { S.rests = before; commit(); });
+      } }, 'Delete'));
   });
 }
 // Bed and wake times on night k: a bedtime before noon is the next morning; you got up after you went to bed.
@@ -192,7 +193,7 @@ function sleepChart(ns) {
     const x = L + i * bw + 2, w = Math.max(4, bw - 4), hrs = n.ms / 36e5;
     if (n.ms) {
       const y = Y(hrs), hgt = Y(0) - y, r = Math.min(4, w / 2, hgt);
-      g.push(sv('path', { d: `M${x} ${Y(0)}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${Y(0)}Z`, fill: 'var(--accent)', opacity: pick && pick !== n.k ? 0.45 : 1 }));
+      g.push(sv('path', { class: 'cb', style: '--i:' + i, d: `M${x} ${Y(0)}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${Y(0)}Z`, fill: 'var(--accent)', opacity: pick && pick !== n.k ? 0.45 : 1 }));
     } else g.push(sv('rect', { x, y: Y(0) - 2, width: w, height: 2, fill: 'var(--line2)' }));
     g.push(sv('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', style: n.k === lastK ? 'fill:var(--fg)' : null, text: weekdayLetter(n.k) }));
     g.push(sv('rect', { x: L + i * bw, y: 0, width: bw, height: H, fill: 'transparent', style: 'cursor:pointer', onclick: () => { UI.pick.sleep = n.k; render(); } }));
@@ -285,15 +286,15 @@ function moveToday(k) {
       h('button', { class: 'link acc', type: 'button', style: 'min-height:36px;padding:0;align-self:center', onclick: logMoveSheet }, 'Already moved? Log it'),
     ];
   }
-  return h('div', { class: 'blk' },
-    box,
-    es.length
-      ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, es.slice().reverse().map(e =>
-          h('div', { class: 'tl tap', role: 'button', tabindex: '0', 'aria-label': 'Edit ' + e.move + ', ' + e.minutes + ' min', onclick: () => editMove(e) },
-            h('span', { class: 't', text: time12(e.at) }),
-            h('span', { class: 'w' }, h('i', { class: 'dot', style: 'background:' + HCOL.move }), e.reset ? e.reset : e.move),
-            h('span', { class: 'd', text: e.minutes + ' min' })))))
-      : null);
+  return h('div', { class: 'blk' }, box, es.length ? moveList(es) : null);
+}
+// A day's moves, newest first. Tap one to change it or delete it.
+function moveList(es) {
+  return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, es.slice().reverse().map(e =>
+    h('div', { class: 'tl tap', role: 'button', tabindex: '0', 'aria-label': 'Edit ' + e.move + ', ' + e.minutes + ' min', onclick: () => editMove(e) },
+      h('span', { class: 't', text: time12(e.at) }),
+      h('span', { class: 'w' }, h('i', { class: 'dot', style: 'background:' + HCOL.move }), e.reset ? e.reset : e.move),
+      h('span', { class: 'd', text: e.minutes + ' min' })))));
 }
 // For a move you forgot to start: quick picks, or type, minutes and time.
 function logMoveSheet() {
@@ -347,28 +348,29 @@ function editMove(e) {
   });
 }
 
-/* ── Movement · 7 days: minutes per day ───────────────────── */
+/* ── Movement · 7 days: minutes per day, drawn like Sleep. Tap a day to see and change its moves. ── */
 function moveBars() {
-  const W = Math.min(560, window.innerWidth) - 32, H = 120, t = today(), B = 20, days = [];
+  const W = Math.min(560, window.innerWidth) - 32, H = 130, t = today(), B = 22, L = 34, days = [];
   for (let i = 6; i >= 0; i--) { const k = addDays(t, -i); days.push({ k, m: sum(healthOn(k).filter(e => e.kind === 'move'), e => e.minutes || 0) }); }
   if (!days.some(d => d.m)) return empty('Movement you log shows here.');
-  const top = Math.max(30, Math.ceil(Math.max(...days.map(d => d.m)) / 30) * 30), CH = H - B - 16, Y = v => 14 + CH - (v / top) * CH, bw = W / 7;
+  const top = Math.max(30, Math.ceil(Math.max(...days.map(d => d.m)) / 30) * 30), CH = H - B - 8, Y = v => 8 + CH - (v / top) * CH, bw = (W - L) / 7;
   const pick = UI.pick.move, g = [];
-  g.push(sv('line', { x1: 0, x2: W, y1: Y(0), y2: Y(0), stroke: 'var(--line2)' }));
-  g.push(sv('text', { x: 0, y: 10, text: top + ' min' }));
-  g.push(sv('line', { x1: 0, x2: W, y1: Y(top), y2: Y(top), stroke: 'var(--line)' }));
+  [0, top / 2, top].forEach(v => {
+    g.push(sv('line', { x1: L, x2: W, y1: Y(v), y2: Y(v), stroke: v ? 'var(--line)' : 'var(--line2)', 'stroke-width': 1 }));
+    g.push(sv('text', { x: 0, y: Y(v) + 4, text: v + 'm' }));
+  });
   days.forEach((d, i) => {
-    const x = i * bw + bw * 0.22, w = bw * 0.56;
+    const x = L + i * bw + bw * 0.2, w = bw * 0.6;
     if (d.m) {
       const y = Y(d.m), r = Math.min(4, w / 2, Y(0) - y);
-      g.push(sv('path', { d: `M${x} ${Y(0)}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${Y(0)}Z`, fill: HCOL.move, opacity: pick && pick !== d.k ? 0.45 : 1 }));
-      if (d.k === t || d.k === pick) g.push(sv('text', { x: x + w / 2, y: y - 4, 'text-anchor': 'middle', style: 'fill:var(--fg)', text: String(d.m) }));
-    }
-    g.push(sv('text', { x: x + w / 2, y: H - 4, 'text-anchor': 'middle', style: d.k === t ? 'fill:var(--fg)' : null, text: weekdayLetter(d.k) }));
-    g.push(sv('rect', { x: i * bw, y: 0, width: bw, height: H, fill: 'transparent', onclick: () => { UI.pick.move = d.k; render(); } }));
+      g.push(sv('path', { class: 'cb', style: '--i:' + i, d: `M${x} ${Y(0)}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${Y(0)}Z`, fill: HCOL.move, opacity: pick && pick !== d.k ? 0.45 : 1 }));
+    } else g.push(sv('rect', { x, y: Y(0) - 2, width: w, height: 2, fill: 'var(--line2)' }));
+    g.push(sv('text', { x: x + w / 2, y: H - 6, 'text-anchor': 'middle', style: d.k === t || d.k === pick ? 'fill:var(--fg)' : null, text: weekdayLetter(d.k) }));
+    g.push(sv('rect', { x: L + i * bw, y: 0, width: bw, height: H, fill: 'transparent', style: 'cursor:pointer', onclick: () => { UI.pick.move = pick === d.k ? null : d.k; render(); } }));
   });
-  const p = pick && days.find(d => d.k === pick);
+  const p = pick && days.find(d => d.k === pick), es = p ? healthOn(p.k).filter(e => e.kind === 'move') : [];
   return h('div', { class: 'blk', style: 'gap:6px' },
     sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Minutes of movement for the last 7 days' }, g),
-    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' · ' + p.m + ' min' : 'Tap a day.' }));
+    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' · ' + (p.m ? p.m + ' min' : 'nothing logged') : 'Tap a day to see or change its moves.' }),
+    es.length > 0 && moveList(es));
 }

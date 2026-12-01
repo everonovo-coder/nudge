@@ -1,4 +1,4 @@
-// V5.12.1: a time picked on Fuel is for one log only; daytime rests aren't nights and broken nights add up;
+// V5.13 fixes: a time picked on Fuel is for one log only; daytime rests aren't nights and broken nights add up;
 // the must's opening hours fit at 360 px. Made-up data only.
 const { chromium, devices } = require('playwright');
 const R = []; const ok = (n, c, x = '') => R.push((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + x : ''));
@@ -64,7 +64,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   // delete removes the whole night
   await p.evaluate(() => { UI.pick.sleep = '2026-11-29'; render(); }); await p.waitForTimeout(150);
   await p.click('button:has-text("Edit this night")'); await p.waitForTimeout(150);
-  await p.click('.sheet button:has-text("Delete night")'); await p.waitForTimeout(250);
+  await p.click('.sheet button:has-text("Delete")'); await p.waitForTimeout(250);
   s = await st();
   ok('Delete night removes both parts', s.rests.length === 3);
   // a night added by hand always counts, even in the afternoon

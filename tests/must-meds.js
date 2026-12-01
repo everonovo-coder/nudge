@@ -73,6 +73,7 @@ const at = s => new Date(s + '-05:00');
   await p.evaluate(() => { S.items.push({ id: 'x1', text: 'Laundry', value: '', list: 'today', doneAt: null, created: Date.now() }); save(); render(); });
   await p.locator('.item .txt', { hasText: 'Laundry' }).click();
   await p.click('.sheet .btn:has-text("Make it the must")'); await p.waitForTimeout(400);
+  await p.click('.sheet .btn:has-text("Replace it")'); await p.waitForTimeout(400);
   ok('replaced must has no call details left', (await txt('.must .task')) === 'Laundry' && await p.locator('.must .callst, .must a.callbtn, .must textarea').count() === 0 && (await p.getAttribute('.must .mdone', 'class')).includes('primary'));
 
   // Form must
@@ -96,7 +97,7 @@ const at = s => new Date(s + '-05:00');
   await p.clock.setFixedTime(at('2026-11-30T10:00:00')); await p.reload(); await p.waitForTimeout(300);
   await p.evaluate(() => go('fuel')); await p.waitForTimeout(300);
   const secs = await p.locator('#app .sec .sl').allTextContents();
-  ok('no meds yet: My meds sits after Today', secs.indexOf('My meds') > secs.indexOf('Today') && (await txt('#app')).includes('Add my med'), secs.join(','));
+  ok('no meds yet: Add my med is in Right now, no separate section', !secs.includes('My meds') && await p.locator('.hud .addmed .btn', { hasText: 'Add my med' }).count() === 1, secs.join(','));
   await p.click('button:has-text("Add my med")');
   await p.selectOption('[data-keep="mm-item"]', 'Concerta (methylphenidate)');
   await p.fill('[data-keep="mm-dose"]', '30'); await p.fill('[data-keep="mm-time"]', '08:00');
@@ -114,7 +115,7 @@ const at = s => new Date(s + '-05:00');
   await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
   await p.click('.mymed .tookit'); await p.waitForTimeout(300);
   ok('Took it logs the dose', (await txt('.mymed .mmt')).startsWith('Taken 10:00 am') && await p.evaluate(() => S.fuel.entries.filter(e => e.type === 'medication' && e.item.startsWith('Concerta') && e.dose === 30).length === 1) && (await txt('.mymed .frow button')) === '+ Another dose');
-  ok('no rating card right after the dose', await p.locator('.hud.rate').count() === 0);
+  ok('no rating right after the dose', await p.locator('.rate').count() === 0);
   // wear-off
   ok('state: kicks in ~11:30 am, with a meter', (await txt('.mymed .mmt')) === 'Taken 10:00 am · kicks in ~11:30 am' && await p.locator('.mymed .bar').count() === 1, await txt('.mymed .mmt'));
   await T('2026-11-30T13:00:00');
@@ -128,12 +129,19 @@ const at = s => new Date(s + '-05:00');
   await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
   ok('Fuel: wearing off to ~10 pm', (await txt('.mymed .mmt')) === 'Taken 10:00 am · wearing off to ~10:00 pm', await txt('.mymed .mmt'));
   // rating
-  ok('rating card shows 3 h after the dose', await p.locator('.hud.rate').count() === 1 && (await txt('.hud.rate .k')) === 'How did Concerta work today?');
-  await p.click('.hud.rate .seg button:has-text("Worked well")'); await p.waitForTimeout(150);
-  await p.click('.hud.rate .chip:has-text("Appetite down")'); await p.click('.hud.rate .chip:has-text("Jittery")'); await p.click('.hud.rate .chip:has-text("Jittery")');
+  ok('3 h after the dose, How did it work shows inside the med card', await p.locator('.hud .mymed .rate').count() === 1 && await p.locator('.hud.rate').count() === 0 && (await txt('.mymed .rate .k')) === 'How did it work today?');
+  await p.click('.mymed .rate .seg button:has-text("Worked well")'); await p.waitForTimeout(150);
+  await p.click('.mymed .rate .chip:has-text("Appetite down")'); await p.click('.mymed .rate .chip:has-text("Jittery")'); await p.click('.mymed .rate .chip:has-text("Jittery")');
   ok('effects toggle', await p.evaluate(() => JSON.stringify(S.fuel.entries.find(e => e.type === 'medication').effects) === '["Appetite down"]'));
-  await p.click('.hud.rate .btn:has-text("Done")'); await p.waitForTimeout(200);
-  ok('Done hides the card for the day', await p.locator('.hud.rate').count() === 0);
+  await p.click('.mymed .rate .btn:has-text("Done")'); await p.waitForTimeout(200);
+  ok('Done hides it for the day', await p.locator('.rate').count() === 0);
+  // the rating can be changed later from the dose's Edit entry sheet
+  await p.locator('.card.list-card .tl.tap', { hasText: 'Concerta' }).click(); await p.waitForTimeout(200);
+  ok('Edit entry shows how it worked, as rated', (await txt('.sheet h2')) === 'Edit entry' && (await txt('.sheet .seg button.on')) === 'Worked well' && await p.locator('.sheet .chip.acc', { hasText: 'Appetite down' }).count() === 1);
+  await p.click('.sheet .seg button:has-text("Okay")'); await p.click('.sheet .chip:has-text("Headache")');
+  await p.click('.sheet .btn.primary:has-text("Save")'); await p.waitForTimeout(300);
+  ok('a changed rating is saved', await p.evaluate(() => { const e = S.fuel.entries.find(x => x.type === 'medication'); return e.rating === 'okay' && JSON.stringify(e.effects) === '["Appetite down","Headache"]' && e.rated === true; }));
+  await p.evaluate(() => { const e = S.fuel.entries.find(x => x.type === 'medication'); e.rating = 'well'; e.effects = ['Appetite down']; save(); render(); });
   await p.evaluate(() => { setOpen('fuel-doc', true); render(); });
   const sum = await txt('.sumtext');
   ok('doctor summary has how it worked and what you noticed', sum.includes('How it worked (1 day rated): well 1, okay 0, not much 0.') && sum.includes('Noticed: appetite down (1).'), sum);
@@ -151,6 +159,9 @@ const at = s => new Date(s + '-05:00');
   // refill warning
   await p.evaluate(() => { myMeds()[0].pickup = '2026-11-05'; save(); render(); });
   ok('5 days left: amber, time to refill', (await txt('.mymed .mmr')).startsWith('5 days left') && await p.locator('.mymed .mmr.warn').count() === 1 && (await txt('.mymed .mmr')).includes('time to refill'), await txt('.mymed .mmr'));
+  await p.evaluate(() => go('home')); await p.waitForTimeout(200);
+  ok('Home tile warns from the same day as My meds', (await p.locator('.t-fuel .pts').textContent()) === 'Refill Concerta: 5 days left', await p.locator('.t-fuel .pts').textContent());
+  await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
   await p.evaluate(() => { myMeds()[0].pickup = '2026-11-01'; save(); go('home'); });
   await p.waitForTimeout(200);
   ok('Home tile: refill comes first at 1 day left', (await p.locator('.t-fuel .pts').textContent()) === 'Refill Concerta: 1 day left', await p.locator('.t-fuel .pts').textContent());

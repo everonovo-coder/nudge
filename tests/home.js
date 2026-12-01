@@ -11,9 +11,9 @@ const sheetGone = async p => { await p.waitForTimeout(300); return p.evaluate(()
   await p.clock.setFixedTime(new Date('2026-11-30T19:30:00-05:00'));
   await p.goto('http://127.0.0.1:8123/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(300);
   const tiles = async () => (await p.locator('.ptile .pts').allTextContents()).join(' | ');
-  ok('tiles show status when empty', (await tiles()) === 'Set your balance | Nothing active | Last night not logged | Step 1 of 7', await tiles());
+  ok('tiles show status when empty', (await tiles()) === 'Set your balance | Nothing active | Last night not logged | What’s the task?', await tiles());
   await p.evaluate(() => { const H = 3600e3, now = Date.now(); S.money.start = { amount: 500, setAt: now - H }; S.fuel.entries.push({ id: 'c', type: 'medication', item: 'Concerta (methylphenidate)', dose: 18, at: now - 2 * H }); S.rests.push({ start: now - 20 * H, end: now - 12 * H }); S.notes.stuckStep = 2; save(); render(); });
-  ok('tiles show live status', /\$500 to spend \| Concerta active to ~.* \| Slept 8h \| Step 3 of 7/.test(await tiles()), await tiles());
+  ok('tiles show live status', /\$500 to spend \| Concerta active to ~.* \| Slept 8h \| What kind of thought is it\?/.test(await tiles()), await tiles());
   ok('date and time under the title', (await p.textContent('.hdate')).includes('Monday, Nov 30') && (await p.textContent('.hdate')).includes('7:30 pm'));
 
   // Coming up with dates
@@ -42,6 +42,7 @@ const sheetGone = async p => { await p.waitForTimeout(300); return p.evaluate(()
   ok('picking one makes it the must and takes it off Today', (await p.textContent('.must .task')) === 'Laundry' && !(await p.textContent('.listsec >> nth=0')).includes('Laundry'));
   await p.locator('.item .txt', { hasText: 'Book haircut' }).click();
   await p.click('.sheet .btn:has-text("Make it the must")'); await p.waitForTimeout(400);
+  await p.click('.sheet .btn:has-text("Replace it")'); await p.waitForTimeout(400);
   ok('Make it the must swaps, and the old must goes back on Today', (await p.textContent('.must .task')) === 'Book haircut' && (await p.textContent('.listsec >> nth=0')).includes('Laundry'));
   await p.click('.must .mdone'); await p.waitForTimeout(400);
   ok('after the must: the next thing from Today', (await p.textContent('.nextup')).includes('Laundry'));

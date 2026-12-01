@@ -73,14 +73,20 @@ const txt = (p, s) => p.textContent(s);
   await p.evaluate(() => { S.rest.since = Date.now() - (8 * 60 + 15) * 60e3; save(); });
   await p.click('.restpill'); await p.click('.restcore'); await p.waitForTimeout(150);
   ok('I’m back logs the rest as a night', (await st(p)).rests.length === 1);
+  // This suite runs on the real clock. Only a rest that touches midnight to 10 am is a night,
+  // so place it at 11 pm to 7:15 am, ending at the latest 7:15 am, whatever time the tests run.
+  await p.evaluate(() => {
+    const end = new Date(); end.setHours(7, 15, 0, 0); if (end.getTime() > Date.now()) end.setDate(end.getDate() - 1);
+    S.rests[0].end = end.getTime(); S.rests[0].start = end.getTime() - (8 * 60 + 15) * 60e3; save();
+  });
   await p.goBack(); await p.waitForTimeout(200);
 
   /* STUCK */
   await p.click('.ptile.t-stuck');
-  ok('stuck: step 1 with ring and example', (await txt(p, '.hud')).includes('Step 1 of 7') && (await txt(p, '.hud .q')) === 'What’s the task?' && (await p.locator('.stephead .ring').count()) === 1);
+  ok('stuck: step 1 with ring and example', (await p.getAttribute('.stephead .ring', 'aria-label')) === 'Step 1 of 7' && !(await txt(p, '.hud')).includes('Step 1 of 7') && (await txt(p, '.hud .q')) === 'What’s the task?' && (await p.locator('.stephead .ring').count()) === 1);
   await p.click('.hud .btn.primary:has-text("Next")'); await p.click('.hud .btn.primary:has-text("Next")');
   await p.reload(); await p.waitForTimeout(300);
-  ok('current step remembered on the phone', (await txt(p, '.hud')).includes('Step 3 of 7') && (await txt(p, '.ttl')) === 'Stuck');
+  ok('current step remembered on the phone', (await p.getAttribute('.stephead .ring', 'aria-label')) === 'Step 3 of 7' && (await txt(p, '.ttl')) === 'Stuck');
   await openSec(p, 'Too much at once');
   await p.fill('[data-keep="dump"]', 'A\nB\nC\nD\nE');
   await p.click('.btn:has-text("Sort it")');
@@ -99,7 +105,7 @@ const txt = (p, s) => p.textContent(s);
 
   /* FUEL */
   await p.click('.ptile.t-fuel');
-  ok('fuel: Right now with meds line and gauge', (await txt(p, '.hud')).includes('Right now') && (await p.locator('.gauge').count()) === 1 && (await txt(p, '.hud')).includes('No meds active'));
+  ok('fuel: Right now with meds line and gauge', (await txt(p, '.hud')).includes('Right now') && (await p.locator('.gauge').count()) === 1 && (await p.locator('.hud .addmed .btn', { hasText: 'Add my med' }).count()) === 1);
   ok('today total sits beside the gauge, not on it', (await p.locator('.gauge line').count()) === 0 && (await txt(p, '.daytot')).includes('/ 400 mg'));
   await openSec(p, 'Something else');
   await p.selectOption('[data-keep="f-drink"]', 'Coffee, brewed (1 cup)');
@@ -131,7 +137,8 @@ const txt = (p, s) => p.textContent(s);
   const box = await p.locator('svg.chart').first().boundingBox();
   await p.mouse.click(box.x + box.width * 0.5, box.y + 40);
   ok('timeline readout', /mg caffeine/.test(await txt(p, '.readout')));
-  await openSec(p, 'Last 7 days'); await openSec(p, 'For your doctor');
+  ok('no Last 7 days list on Fuel', (await p.locator('.sec .sl', { hasText: 'Last 7 days' }).count()) === 0);
+  await openSec(p, 'For your doctor');
   const sum1 = await txt(p, '.sumtext');
   ok('doctor summary: meds, caffeine, sleep, no check-in', sum1.includes('Concerta: on 1 of 14 days') && sum1.includes('Caffeine') && sum1.includes('Sleep') && !/Check-in/.test(sum1));
   await p.screenshot({ path: OUT + '/fuel.png', fullPage: true });
@@ -189,14 +196,16 @@ const txt = (p, s) => p.textContent(s);
   ok('segmented bar and "to go" total', (await p.locator('.segbar span').count()) === 3 && (await txt(p, '#app')).includes('to go'));
   ok('cover line is amber between 25% and 50%', (await p.locator('.cov.tight').count()) === 1, await txt(p, '.cov'));
   ok('goal cards hide tags and arrows (in the edit form)', (await p.locator('.goal .tag').count()) === 0 && (await p.locator('.goal .mini', { hasText: 'Up' }).count()) === 0);
-  await p.locator('.goal', { hasText: 'Desk lamp' }).locator('.mini', { hasText: 'Remove' }).click();
-  ok('remove a goal', (await p.locator('.goal').count()) === 2);
+  ok('goals have no Edit or Remove buttons on the card', (await p.locator('.goal .mini').count()) === 0);
+  await p.locator('.goal', { hasText: 'Desk lamp' }).click(); await p.waitForTimeout(150);
+  await p.click('.sheet .btn:has-text("Delete")'); await sheetGone(p);
+  ok('delete a goal from its sheet', (await p.locator('#app .goal').count()) === 2);
   ok('cover line amber/green above 25%', (await p.locator('.cov.low').count()) === 0);
-  await p.locator('.goal', { hasText: 'Headphones' }).locator('.mini', { hasText: 'Edit' }).click();
+  await p.locator('.goal', { hasText: 'Headphones' }).click();
   ok('edit form has tax, category, order', await p.isVisible('[data-keep="ge-tax"]') && await p.isVisible('[data-keep="ge-cat"]') && (await p.locator('.sheet .mini', { hasText: 'Up' }).count()) === 1);
   await p.goBack(); await sheetGone(p);
-  await openSec(p, 'Revenue streams'); await openSec(p, 'Add a stream');
-  await p.fill('[data-keep="s-name"]', 'Pay'); await p.fill('[data-keep="s-exp"]', '60'); await p.click('.btn.primary:has-text("Add stream")');
+  await openSec(p, 'Revenue streams'); await p.click('.btn:has-text("+ Add a stream")'); await p.waitForTimeout(150);
+  await p.fill('[data-keep="s-name"]', 'Pay'); await p.fill('[data-keep="s-exp"]', '60'); await p.click('.sheet .btn.primary:has-text("Add stream")'); await sheetGone(p);
   ok('expected income in the frame', (await txt(p, '.hud')).includes('+$60/mo'));
   await openSec(p, 'Entries');
   ok('entries listed', (await p.locator('.card.list-card .tl').count()) >= 3);
@@ -215,9 +224,12 @@ const txt = (p, s) => p.textContent(s);
   const bp = OUT + '/' + dl.suggestedFilename(); await dl.saveAs(bp);
   const bk = JSON.parse(fs.readFileSync(bp, 'utf8'));
   ok('backup has everything', bk.fuel.entries.length === 3 && bk.money.goals.length === 2 && bk.rests.length === 1 && bk.items.length >= 7);
-  await openSec(p, 'Storage'); await p.click('.btn:has-text("Erase all data")');
+  await openSec(p, 'Storage'); await p.click('.btn:has-text("Erase all data")'); await p.waitForTimeout(150);
+  ok('erase asks first, in a sheet', (await st(p)).musts.length > 0 && (await p.locator('.sheet .btn.danger', { hasText: 'Erase everything' }).count()) === 1);
+  await p.click('.sheet .btn.danger'); await p.waitForTimeout(250);
   ok('erase', (await st(p)).musts.length === 0);
   await p.setInputFiles('input[type=file]', bp); await p.waitForTimeout(300);
+  await p.click('.sheet .btn:has-text("Replace with the backup")'); await p.waitForTimeout(300);
   ok('restore', (await st(p)).money.goals.length === 2);
   await p.goBack(); await p.waitForTimeout(200);
 

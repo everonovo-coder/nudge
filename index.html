@@ -141,6 +141,7 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .check input{width:22px;height:22px;accent-color:var(--accent)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .seg.wrap{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.seg.two{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 .seg button{min-height:50px;padding:0 8px;border:1px solid var(--line2);border-radius:14px;background:var(--field);font:500 16px var(--sans);color:var(--fg2);transition:transform .12s,background-color .15s,color .15s}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .seg.nums button{font:600 19px var(--sans)}
@@ -259,6 +260,8 @@ input[type=time].field,input[type=date].field{color-scheme:dark}
 .goal .gf{font-size:15px;color:var(--fg2);white-space:nowrap}
 .goal .gf b{color:var(--fg);font-weight:600}
 .goal .gm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--muted)}
+.goal.tap{cursor:pointer}
+.goal.tap:active{background:var(--raise2)}
 .lvl{display:inline-flex;gap:3px}
 .lvl i{width:7px;height:7px;border-radius:50%;background:var(--line2)}
 .lvl i.on{background:var(--accent)}
@@ -369,6 +372,14 @@ textarea.field{resize:vertical;line-height:1.4}
 .ptile .pth svg{width:20px;height:20px;flex:0 0 auto;color:var(--pc)}
 .ptile .pth b{margin-left:auto}
 .ptile .pts{font:400 14px/1.3 var(--sans);color:var(--fg2);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+/* The small picture on each Home tile */
+.tviz{position:relative;display:block;height:6px;margin-top:2px;border-radius:3px;background:color-mix(in srgb,var(--pc) 20%,transparent)}
+.tviz i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--pc)}
+.tviz.med i{background:#338ced}
+.tviz.sleep b{position:absolute;top:-3px;bottom:-3px;border:1px solid color-mix(in srgb,var(--fg) 55%,transparent);border-radius:4px}
+.tdots{display:flex;gap:4px;margin-top:2px}
+.tdots i{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--pc) 20%,transparent)}
+.tdots i.on{background:var(--pc)}
 .hdate{margin:-12px 0 -2px;font-size:15px;color:var(--muted)}
 .nextup{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line2)}
 .nextup .nt{color:var(--fg);font-weight:500;overflow-wrap:anywhere}
@@ -393,7 +404,7 @@ textarea.field{resize:vertical;line-height:1.4}
 .daytot .dtn{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .daytot .dtn b{font:600 28px/1 var(--sans);letter-spacing:-.02em;color:var(--fg)}
 .daytot .dtn small{font:500 14px var(--sans);color:var(--muted)}
-.daytot .bar i{background:#8fb8a6}
+.daytot .bar i{background:#e76624}
 .daytot.over .dtn b{color:var(--warn)}
 .daytot.over .bar i{background:var(--warn)}
 .nomeds{margin:0;font-size:15px;color:var(--muted)}
@@ -407,7 +418,11 @@ textarea.field{resize:vertical;line-height:1.4}
 .chart .moon{fill:var(--fg2);font-size:13px}
 .chart .bedv{fill:var(--fg2);font:600 12px var(--sans)}
 .legend .moonk{font-weight:400;color:var(--fg2)}
-.form.fe .frow>.lbl.fixed{flex:0 0 96px}
+.sheet .frow>.lbl.fixed:first-child{flex:0 0 96px}
+.addmed{display:flex;flex-direction:column;gap:10px}
+.addmed .row-btns{align-items:center}
+.mymed .rate{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--line2)}
+.mymed .rate .row-btns{align-items:center}
 
 /* ── Health: last night ─────────────────────────────────────── */
 .tag.ok{background:var(--accent-soft);color:var(--fg)}
@@ -456,6 +471,21 @@ textarea.field{resize:vertical;line-height:1.4}
 @keyframes breathe{0%,100%{transform:scale(.98)}50%{transform:scale(1.02)}}
 .reststat{font:500 18px var(--sans);color:var(--fg);text-align:center}
 
+/* ── Build-up: when a page opens, bars grow, chart lines draw and the gauge sweeps, once ── */
+#app.build .bar i,#app.build .xpbar i,#app.build .segbar i,#app.build .nb i,#app.build .tviz i{transform-origin:left;animation:growx .7s cubic-bezier(.2,.7,.2,1) .12s both}
+#app.build .tdots i.on{animation:dotin .3s ease-out both;animation-delay:calc(.12s + var(--i) * 60ms)}
+#app.build .chart .cb{transform-box:fill-box;transform-origin:50% 100%;animation:growy .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(.1s + var(--i) * 30ms)}
+#app.build .chart .cb.down{transform-origin:50% 0}
+#app.build .chart .lb{transform-box:fill-box;transform-origin:0 50%;animation:growx .6s cubic-bezier(.2,.7,.2,1) .15s both}
+#app.build .draw{stroke-dasharray:1;animation:draw .9s cubic-bezier(.3,.6,.2,1) .12s both}
+#app.build .chart .wash,#app.build .chart .ahead,#app.build .chart .nowdot,#app.build .chart .bed{animation:fade .5s ease-out .6s both}
+#app.build .ring .rfill{animation:ring .8s cubic-bezier(.2,.7,.2,1) .12s both}
+@keyframes growx{from{transform:scaleX(0)}}
+@keyframes growy{from{transform:scaleY(0)}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes dotin{from{opacity:0;transform:scaleX(.3)}}
+@keyframes ring{from{stroke-dashoffset:var(--len)}}
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -464,18 +494,18 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.12.1"></script>
-<script src="core.js?v=5.12.1"></script>
-<script src="pages/home.js?v=5.12.1"></script>
-<script src="pages/stuck.js?v=5.12.1"></script>
-<script src="pages/rest.js?v=5.12.1"></script>
-<script src="pages/fuel.js?v=5.12.1"></script>
-<script src="pages/meds.js?v=5.12.1"></script>
-<script src="pages/health.js?v=5.12.1"></script>
-<script src="pages/balance.js?v=5.12.1"></script>
-<script src="pages/more.js?v=5.12.1"></script>
-<script src="pages/notes.js?v=5.12.1"></script>
-<script src="pages/claude.js?v=5.12.1"></script>
+<script src="settings.js?v=5.13"></script>
+<script src="core.js?v=5.13"></script>
+<script src="pages/home.js?v=5.13"></script>
+<script src="pages/stuck.js?v=5.13"></script>
+<script src="pages/rest.js?v=5.13"></script>
+<script src="pages/fuel.js?v=5.13"></script>
+<script src="pages/meds.js?v=5.13"></script>
+<script src="pages/health.js?v=5.13"></script>
+<script src="pages/balance.js?v=5.13"></script>
+<script src="pages/more.js?v=5.13"></script>
+<script src="pages/notes.js?v=5.13"></script>
+<script src="pages/claude.js?v=5.13"></script>
 <script>boot();</script>
 </body>
 </html>

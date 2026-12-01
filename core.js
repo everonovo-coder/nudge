@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.12.1';
+const VERSION = '5.13';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -362,6 +362,13 @@ function formSheet(name, title, body) {
     h('div', { class: 'shh' }, h('h2', { text: title }), h('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: closeSheet }, '\u00d7')),
     body()));
 }
+// Ask before something big that Undo can't bring back: what will happen, the action, and Cancel.
+function confirmSheet(title, text, yes, onYes, danger) {
+  formSheet('confirm', title, () => h('div', { class: 'form' },
+    h('p', { text }),
+    h('button', { class: 'btn wide ' + (danger ? 'danger' : 'primary'), type: 'button', onclick: () => { closeSheet(); onYes(); } }, yes),
+    h('button', { class: 'btn ghost wide', type: 'button', onclick: closeSheet }, 'Cancel')));
+}
 function closeSheet() { if (history.state && history.state.sheet) history.back(); else hideSheet(); }
 function hideSheet(quiet) {
   const cb = SHEET.onClose;
@@ -454,8 +461,10 @@ function render() {
     UI.animate = false;
     if (!REDUCED) {
       // Slide in only when a page opens; later redraws stay still.
-      app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+      app.classList.remove('enter', 'build'); void app.offsetWidth; app.classList.add('enter', 'build');
       clearTimeout(render.enterT); render.enterT = setTimeout(() => app.classList.remove('enter'), 700);
+      // Charts and bars build up once when a page opens (bars grow, lines draw), then stay still.
+      clearTimeout(render.buildT); render.buildT = setTimeout(() => app.classList.remove('build'), 1500);
     }
     runCountUps();
   }

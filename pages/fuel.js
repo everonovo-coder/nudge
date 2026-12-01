@@ -63,16 +63,14 @@ PAGES.fuel = {
   render() {
     const k = today();
     UI.fuel = UI.fuel || { type: 'caffeine', drink: '', med: '', at: '', editUsual: false, day: 0, range: 14 };
-    const n = entriesOn(k).length, hasMeds = myMeds().length > 0;
+    // The list under Log shows the day the chart is on, so Prev reaches past days to fix them.
+    const F = UI.fuel, shown = addDays(k, F.day), n = entriesOn(shown).length;
     return [
       pageHead('Fuel', shortDate(k)),
       rightNow(k),
-      rateCard(k),
       timelineBlock(),
       sec('fuel-log', 'Log', logBlock, { fold: false }),
-      sec('fuel-today', 'Today', () => fuelTodayList(k), { fold: false, right: n ? n + (n === 1 ? ' entry' : ' entries') : '' }),
-      !hasMeds && sec('fuel-meds', 'My meds', myMedsBlock, { fold: false }),
-      sec('fuel-7', 'Last 7 days', fuelWeek),
+      sec('fuel-today', F.day === 0 ? 'Today' : dayLabel(shown), () => fuelTodayList(shown), { fold: false, right: n ? n + (n === 1 ? ' entry' : ' entries') : '' }),
       sec('fuel-doc', 'For your doctor', doctorBlock),
     ];
   },
@@ -86,14 +84,20 @@ function rightNow(k) {
   const extra = S.fuel.entries.filter(e => e.type === 'medication' && now >= e.at && now - e.at < 24 * 3600e3 && !mine.some(m => m.item === e.item)).filter(e => {
     const i = MEDINFO[e.item]; return i && i.dur && now <= e.at + i.dur[1] * 36e5;
   }).sort((a, b) => a.at - b.at);
+  // A few hours after a dose, How did it work shows inside that dose's card.
+  const rate = rateTarget(k), shown = mine.some(m => takenToday(m, k) === rate) || extra.includes(rate);
+  const guide = h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›');
   return hud(null,
     h('span', { class: 'k', text: 'Right now' }),
     mine.length || extra.length
-      ? h('div', { class: 'mymeds hero' }, mine.map(m => medCard(m)), extra.map(medRow),
-          mine.length > 0 && h('div', { class: 'qhead' },
-            h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›'),
-            h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, '+ Add another')))
-      : h('p', { class: 'nomeds', text: 'No meds active' }),
+      ? h('div', { class: 'mymeds hero' }, mine.map(m => medCard(m, rate)), extra.map(e => medRow(e, rate)),
+          rate && !shown && h('div', { class: 'mymed' }, rateRow(rate, true)),
+          h('div', { class: 'qhead' }, guide,
+            h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, mine.length ? '+ Add a med' : '+ Add my med')))
+      : h('div', { class: 'addmed' },
+          h('p', { class: 'small', text: 'Add your med for one-tap logging, a daily reminder and a refill countdown.' }),
+          rate && h('div', { class: 'mymed' }, rateRow(rate, true)),
+          h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => editMed(null) }, 'Add my med'), guide)),
     h('div', { class: 'nowrow' }, gauge(cafAt(now)), dayTotal(k)));
 }
 // All the caffeine logged today against the daily limit (Health Canada's adult maximum). Red at the limit.
@@ -116,12 +120,13 @@ function medState(e, now = Date.now()) {
   return { text, soon: now >= lo - 3600e3, pct: clamp((now - e.at) / (hi - e.at), 0, 1) * 100 };
 }
 // A dose logged that isn't one of My meds: its name, state and a wearing-off meter.
-function medRow(e) {
+function medRow(e, rate) {
   const st = medState(e), name = shortName(e.item) + (e.dose ? ' ' + e.dose + ' mg' : '');
   return h('div', { class: 'mymed' },
     h('div', { class: 'mmh' }, h('span', { class: 'mmn', text: name })),
     h('span', { class: 'mmt ok' + (st.soon ? ' soon' : ''), text: 'Taken ' + time12(e.at) + ' · ' + st.text }),
-    h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })));
+    h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
+    rate === e && rateRow(e));
 }
 // Caffeine in the body now, 0 to gaugeMax mg. The daily limit is about intake, not what's in the body,
 // so it sits beside the gauge as "Caffeine today", not on it.
@@ -132,7 +137,7 @@ function gauge(mg) {
   const f = clamp(mg / max, 0, 1);
   return sv('svg', { class: 'gauge', viewBox: '0 0 140 132', role: 'img', 'aria-label': Math.round(mg) + ' mg caffeine in your body now, on a 0 to ' + max + ' mg scale' },
     sv('path', { d: arc(a0, a0 + span), fill: 'none', stroke: 'var(--line2)', 'stroke-width': W, 'stroke-linecap': 'round' }),
-    f > 0.004 && sv('path', { d: arc(a0, a0 + span * f), fill: 'none', stroke: '#8fb8a6', 'stroke-width': W, 'stroke-linecap': 'round' }),
+    f > 0.004 && sv('path', { class: 'draw', pathLength: 1, d: arc(a0, a0 + span * f), fill: 'none', stroke: COL.curve, 'stroke-width': W, 'stroke-linecap': 'round' }),
     sv('text', { x: C, y: C + 6, 'text-anchor': 'middle', class: 'gn', 'data-count': String(Math.round(mg)), 'data-fmt': 'mg', text: String(Math.round(mg)) }),
     sv('text', { x: C, y: C + 26, 'text-anchor': 'middle', class: 'gu', text: 'mg in body' }),
     sv('text', { x: pt(a0, R)[0], y: 128, 'text-anchor': 'middle', class: 'gs', text: '0' }),
@@ -157,8 +162,9 @@ function logBlock() {
     pop(e.currentTarget);
     logEntry({ type: u.type, item: u.item, mg: u.mg || null, dose: u.dose || null, amount: u.amount || '', at: logTime() });
   }, { dot: dotOf(u), sub: detailOf(u), cls: isUsual ? (F.editUsual ? 'edit' : 'acc') : null, aria: (isUsual && F.editUsual ? 'Change ' : 'Log ') + u.item });
-  // recent: the last 8 different things logged that aren't already a usual
+  // recent: the last 8 different things logged that aren't already a usual or one of My meds
   const seen = new Set(usuals.map(u => u.type + '|' + u.item + '|' + detailOf(u))), recent = [];
+  myMeds().forEach(m => S.fuel.entries.forEach(e => { if (e.type === 'medication' && e.item === m.item) seen.add(e.type + '|' + e.item + '|' + detailOf(e)); }));
   S.fuel.entries.slice().sort((a, b) => b.at - a.at).forEach(e => {
     const key = e.type + '|' + e.item + '|' + detailOf(e);
     if (!seen.has(key) && recent.length < 8) { seen.add(key); recent.push(e); }
@@ -181,7 +187,7 @@ function logBlock() {
 }
 function fuelForm() {
   const F = UI.fuel;
-  const parts = [seg(TYPES, F.type, v => { F.type = v; render(); })];
+  const parts = [seg(TYPES, F.type, v => { F.type = v; render(); }, 'two')];
   let what;
   if (F.type === 'caffeine') {
     const sel = selectField({ 'data-keep': 'f-drink', 'aria-label': 'Drink' },
@@ -239,10 +245,10 @@ function submitFuel() {
   logEntry(e);
 }
 
-// Today's entries. Tap one to change it or delete it.
+// The entries on day k (today, or the day the chart is on). Tap one to change it or delete it.
 function fuelTodayList(k) {
   const list = entriesOn(k).slice().reverse();
-  if (!list.length) return empty('Nothing yet.');
+  if (!list.length) return empty(k === today() ? 'Nothing yet.' : 'Nothing logged on this day.');
   return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e =>
     h('div', { class: 'tl tap', role: 'button', tabindex: '0', 'aria-label': 'Change ' + shortName(e.item) + ', ' + time12(e.at), onclick: () => editFuel(e) },
       h('span', { class: 't', text: time12(e.at) }),
@@ -273,7 +279,8 @@ function whatFields(x, key) {
 }
 // Tap a logged drink, dose or other entry to change what it was, how much and when, or delete it.
 function editFuel(e) {
-  formSheet('fuel-edit', 'Change entry', () => {
+  const R = { rating: e.rating || null, effects: (e.effects || []).slice() };
+  formSheet('fuel-edit', 'Edit entry', () => {
     const w = whatFields(e, 'fe'), u = sameUsual(e);
     const at = field({ 'data-keep': 'fe-time', type: 'time', value: pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()), 'aria-label': 'Time' });
     const also = u && e.type !== 'other' && e.type !== 'supplement' ? h('input', { type: 'checkbox', 'data-keep': 'fe-usual' }) : null;
@@ -281,10 +288,19 @@ function editFuel(e) {
       w.rows,
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Time' }), at),
       also && h('label', { class: 'check' }, also, 'Change my usual too'),
+      e.type === 'medication' && [h('span', { class: 'lbl', text: 'How it worked' }),
+        seg(RATINGS, R.rating, v => { R.rating = R.rating === v ? null : v; refresh(); }, 'sm'),
+        R.rating && h('div', { class: 'chips' }, EFFECTS.map(x => chip(x, () => {
+          R.effects = R.effects.includes(x) ? R.effects.filter(y => y !== x) : R.effects.concat(x); refresh();
+        }, { cls: R.effects.includes(x) ? 'acc' : null, aria: (R.effects.includes(x) ? 'Unmark ' : 'Mark ') + x })))],
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         const v = w.read(); if (!v) return;
         const was = Object.assign({}, e), uWas = u && Object.assign({}, u);
         Object.assign(e, v);
+        if (e.type === 'medication') {
+          if (R.rating) Object.assign(e, { rating: R.rating, effects: R.effects, rated: true });
+          else { delete e.rating; delete e.effects; }
+        }
         if (at.value) { e.at = atOnDay(dayKey(e.at), at.value); if (e.at > Date.now() + 5 * 60e3) e.at -= 864e5; }
         if (also && also.checked) Object.assign(u, v);
         commit(); closeSheet();
@@ -298,7 +314,7 @@ function editFuel(e) {
 }
 // In Edit mode, tap a usual to change its name or amount, or remove it.
 function editUsual(u) {
-  formSheet('fuel-usual', 'Change usual', () => {
+  formSheet('fuel-usual', 'Edit usual', () => {
     const w = whatFields(u, 'fu');
     return h('div', { class: 'form fe' },
       w.rows,
@@ -311,8 +327,8 @@ function editUsual(u) {
       } }, 'Save'),
       h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
         const i = S.fuel.usuals.indexOf(u); S.fuel.usuals.splice(i, 1); commit(); closeSheet();
-        toast('Removed.', () => { S.fuel.usuals.splice(i, 0, u); commit(); });
-      } }, 'Remove'));
+        toast('Deleted.', () => { S.fuel.usuals.splice(i, 0, u); commit(); });
+      } }, 'Delete'));
   });
 }
 /* ── Timeline ─────────────────────────────────────────────── */
@@ -343,16 +359,19 @@ function timeline(k) {
   const pts = [];
   let peak = 0;
   for (let t = start; t <= end; t += 10 * 60e3) { const v = cafAt(t); pts.push([t, v]); peak = Math.max(peak, v, ghost && t > now ? more(t) : 0); }
-  const top = Math.max(150, Math.ceil(peak * 1.15 / 50) * 50), CH = 70, CY = 14;
+  // Meds first, as on the page: one lane per dose on top, then caffeine in the body, then when caffeine is felt.
+  const LANE = 34, T0 = 14, ML0 = T0 + 14;
+  const CY = meds.length ? ML0 + meds.length * LANE + 2 : T0;
+  const top = Math.max(150, Math.ceil(peak * 1.15 / 50) * 50), CH = 70;
   const Y = v => CY + CH - (v / top) * CH;
   const path = list => list.map(([t, v], i) => (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(v).toFixed(1)).join('');
   const past = cut ? pts.filter(p => p[0] <= now).concat([[now, cafAt(now)]]) : pts;
   const ahead = cut ? [[now, cafAt(now)]].concat(pts.filter(p => p[0] > now)) : [];
 
-  // lanes: one per med dose, one for caffeine felt
-  const LANE = 34, L0 = CY + CH + 26;
-  const lanes = meds.map(e => ({ kind: 'med', e })).concat(drinks.length ? [{ kind: 'caf' }] : []);
-  const H = L0 + lanes.length * LANE + 22;
+  // lanes: one per med dose above the curve, one for caffeine felt below it
+  const FL = CY + CH + 26;
+  const lanes = meds.map((e, i) => ({ kind: 'med', e, y: ML0 + i * LANE })).concat(drinks.length ? [{ kind: 'caf', y: FL }] : []);
+  const H = FL + (drinks.length ? LANE : 0) + 22;
   const g = [];
   const bed = bedTs(start + 36e5), showBed = bed > start && bed < end;
   // grid + hour labels, leaving room for the moon at bedtime
@@ -360,22 +379,22 @@ function timeline(k) {
     const t = start + hr * 36e5, hh = new Date(t).getHours();
     if (hh % 3) continue;
     const x = X(t);
-    g.push(sv('line', { x1: x, x2: x, y1: CY, y2: H - 18, stroke: 'var(--line)', 'stroke-width': 1 }));
+    g.push(sv('line', { x1: x, x2: x, y1: T0, y2: H - 18, stroke: 'var(--line)', 'stroke-width': 1 }));
     if (x > 8 && x < W - 8 && !(showBed && Math.abs(x - X(bed)) < 20)) g.push(sv('text', { x, y: H - 4, 'text-anchor': 'middle', text: (hh % 12 || 12) + (hh < 12 ? 'a' : 'p') }));
   }
   g.push(sv('line', { x1: 0, x2: W, y1: CY + CH, y2: CY + CH, stroke: 'var(--line2)', 'stroke-width': 1 }));
   g.push(sv('text', { x: W, y: CY - 3, 'text-anchor': 'end', text: top + ' mg caffeine' }));
-  g.push(sv('path', { d: path(past) + `L${X(past[past.length - 1][0]).toFixed(1)} ${CY + CH}L0 ${CY + CH}Z`, fill: COL.curve, opacity: 0.18 }));
-  g.push(sv('path', { class: 'past', d: path(past), fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  g.push(sv('path', { class: 'wash', d: path(past) + `L${X(past[past.length - 1][0]).toFixed(1)} ${CY + CH}L0 ${CY + CH}Z`, fill: COL.curve, opacity: 0.18 }));
+  g.push(sv('path', { class: 'past draw', pathLength: 1, d: path(past), fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
   if (ahead.length) {
-    g.push(sv('path', { d: path(ahead) + `L${W} ${CY + CH}L${X(now).toFixed(1)} ${CY + CH}Z`, fill: COL.curve, opacity: 0.07 }));
+    g.push(sv('path', { class: 'wash', d: path(ahead) + `L${W} ${CY + CH}L${X(now).toFixed(1)} ${CY + CH}Z`, fill: COL.curve, opacity: 0.07 }));
     g.push(sv('path', { class: 'ahead', d: path(ahead), fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'stroke-dasharray': '4 4', opacity: 0.85 }));
   }
   if (ghost) g.push(sv('path', { class: 'ghost', d: path(ahead.map(([t, v], i) => [t, i ? more(t) : v])), fill: 'none', stroke: 'var(--fg2)', 'stroke-width': 1.5, 'stroke-dasharray': '1 3', 'stroke-linecap': 'round' }));
   // bedtime: a moon on the axis, and the caffeine left then
   if (showBed) {
     const x = X(bed), left = cafAt(bed), after = ghost ? more(bed) : null;
-    g.push(sv('line', { x1: x, x2: x, y1: CY, y2: H - 18, stroke: 'var(--fg2)', 'stroke-width': 1, opacity: 0.5 }));
+    g.push(sv('line', { x1: x, x2: x, y1: T0, y2: H - 18, stroke: 'var(--fg2)', 'stroke-width': 1, opacity: 0.5 }));
     g.push(sv('text', { x, y: H - 4, 'text-anchor': 'middle', class: 'moon', text: '☾' }));
     g.push(sv('circle', { class: 'bed', cx: x, cy: Y(left).toFixed(1), r: 3.5, fill: COL.curve }));
     if (after != null) g.push(sv('circle', { cx: x, cy: Y(after).toFixed(1), r: 3, fill: 'var(--fg2)' }));
@@ -386,16 +405,16 @@ function timeline(k) {
     sv('linearGradient', { id: 'fadeMed', x1: 0, x2: 1 }, sv('stop', { offset: 0, 'stop-color': COL.med, 'stop-opacity': 0.9 }), sv('stop', { offset: 1, 'stop-color': COL.med, 'stop-opacity': 0 })),
     sv('linearGradient', { id: 'fadeCaf', x1: 0, x2: 1 }, sv('stop', { offset: 0, 'stop-color': COL.felt, 'stop-opacity': 0.9 }), sv('stop', { offset: 1, 'stop-color': COL.felt, 'stop-opacity': 0 })));
 
-  lanes.forEach((ln, i) => {
-    const y = L0 + i * LANE, by = y + 6, bh = 12;
+  lanes.forEach(ln => {
+    const y = ln.y, by = y + 6, bh = 12;
     if (ln.kind === 'med') {
       const e = ln.e, info = MEDINFO[e.item] || {}, x0 = X(e.at);
       g.push(sv('text', { x: clamp(x0, 0, W - 120), y: y, class: 'lbl-in', text: shortName(e.item) + ' ' + time12(e.at) }));
       if (info.dur) {
         const on = e.at + (info.onset != null ? info.onset : 1) * 36e5, lo = e.at + info.dur[0] * 36e5, hi = e.at + info.dur[1] * 36e5;
         g.push(sv('rect', { x: x0, y: by, width: Math.max(1, X(on) - x0), height: bh, rx: 3, fill: 'none', stroke: COL.med, 'stroke-dasharray': info.onset != null ? null : '3 3', opacity: 0.7 }));
-        g.push(sv('rect', { x: X(on), y: by, width: Math.max(2, X(lo) - X(on)), height: bh, rx: 3, fill: COL.med }));
-        if (hi > lo) g.push(sv('rect', { x: X(lo), y: by, width: Math.max(2, X(hi) - X(lo)), height: bh, fill: 'url(#fadeMed)' }));
+        g.push(sv('rect', { class: 'lb', x: X(on), y: by, width: Math.max(2, X(lo) - X(on)), height: bh, rx: 3, fill: COL.med }));
+        if (hi > lo) g.push(sv('rect', { class: 'wash', x: X(lo), y: by, width: Math.max(2, X(hi) - X(lo)), height: bh, fill: 'url(#fadeMed)' }));
         if (info.tmax) { const xp = X(e.at + info.tmax * 36e5); g.push(sv('line', { x1: xp, x2: xp, y1: by - 3, y2: by + bh + 3, stroke: 'var(--fg)', 'stroke-width': 2 })); }
       } else {
         g.push(sv('circle', { cx: x0, cy: by + bh / 2, r: 5, fill: COL.med }));
@@ -406,22 +425,22 @@ function timeline(k) {
       drinks.forEach(e => {
         const on = e.at + CAF_FELT.onset * 36e5, lo = e.at + CAF_FELT.dur[0] * 36e5, hi = e.at + CAF_FELT.dur[1] * 36e5;
         g.push(sv('circle', { cx: X(e.at), cy: by + bh / 2, r: 3, fill: COL.felt }));
-        g.push(sv('rect', { x: X(on), y: by, width: Math.max(2, X(lo) - X(on)), height: bh, rx: 3, fill: COL.felt, opacity: 0.85 }));
-        g.push(sv('rect', { x: X(lo), y: by, width: Math.max(2, X(hi) - X(lo)), height: bh, fill: 'url(#fadeCaf)' }));
+        g.push(sv('rect', { class: 'lb', x: X(on), y: by, width: Math.max(2, X(lo) - X(on)), height: bh, rx: 3, fill: COL.felt, opacity: 0.85 }));
+        g.push(sv('rect', { class: 'wash', x: X(lo), y: by, width: Math.max(2, X(hi) - X(lo)), height: bh, fill: 'url(#fadeCaf)' }));
       });
     }
   });
 
   if (now > start && now < end) {
     const x = X(now);
-    g.push(sv('line', { x1: x, x2: x, y1: CY - 4, y2: H - 18, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
-    if (x < W - 130) g.push(sv('text', { x: clamp(x, 14, W - 14), y: CY - 3, 'text-anchor': 'middle', style: 'fill:var(--accent)', text: 'now' }));
+    g.push(sv('line', { x1: x, x2: x, y1: T0 - 4, y2: H - 18, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
+    if (x < W - 130 || meds.length) g.push(sv('text', { x: clamp(x, 14, W - 14), y: T0 - 3, 'text-anchor': 'middle', style: 'fill:var(--accent)', text: 'now' }));
     g.push(sv('circle', { class: 'nowdot', cx: x, cy: Y(cafAt(now)).toFixed(1), r: 4.5, fill: COL.curve, stroke: 'var(--bg)', 'stroke-width': 2 }));
   }
   const pickT = UI.pick.fuel;
   if (pickT && pickT >= start && pickT <= end) {
     const x = X(pickT);
-    g.push(sv('line', { x1: x, x2: x, y1: CY, y2: H - 18, stroke: 'var(--fg)', 'stroke-width': 1 }));
+    g.push(sv('line', { x1: x, x2: x, y1: T0, y2: H - 18, stroke: 'var(--fg)', 'stroke-width': 1 }));
     g.push(sv('circle', { cx: x, cy: Y(cafAt(pickT)), r: 4, fill: COL.curve, stroke: 'var(--bg)', 'stroke-width': 2 }));
   }
   const svg = sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Caffeine and medication timeline for ' + dayLabel(k) + (showBed ? '. About ' + Math.round(cafAt(bed)) + ' mg caffeine at bedtime, ' + time12(bed) + (ghost ? ', or ' + Math.round(more(bed)) + ' mg with one more ' + Math.round(ref.mg) + ' mg drink now' : '') : '') }, defs, g);
@@ -451,22 +470,7 @@ function sourcesBlock() {
     h('ul', null, Object.entries(MEDINFO).map(([n, i]) => h('li', null, h('b', { style: 'color:var(--fg2);font-weight:500', text: shortName(n) + ': ' }), i.cite || i.none))));
 }
 
-/* ── Last 7 days and the doctor summary ──────────────────── */
-function fuelWeek() {
-  const t = today(), rows = [], ns = nights(7);
-  for (let i = 0; i < 7; i++) {
-    const k = addDays(t, -i), es = entriesOn(k), night = ns.find(n => n.k === k);
-    if (!es.length && !(night && night.ms)) continue;
-    const caf = es.filter(e => e.type === 'caffeine'), meds = es.filter(e => e.type === 'medication'), other = es.filter(e => e.type !== 'caffeine' && e.type !== 'medication');
-    const parts = [];
-    if (night && night.ms) parts.push('Slept ' + dur(night.ms));
-    if (caf.length) parts.push('Caffeine ' + Math.round(sum(caf, e => e.mg || 0)) + ' mg (' + caf.length + ')');
-    meds.forEach(e => parts.push(shortName(e.item) + ' ' + time12(e.at)));
-    if (other.length) parts.push(other.map(e => shortName(e.item)).join(', '));
-    rows.push(logRow(i === 0 ? 'Today' : shortDay(k), parts.join(' · '), ''));
-  }
-  return rows.length ? h('div', { class: 'card list-card' }, h('div', { class: 'list' }, rows)) : empty('Past days show here.');
-}
+/* ── The doctor summary ──────────────────────────────────── */
 function doctorBlock() {
   const F = UI.fuel, text = doctorSummary(F.range);
   const file = () => new File([text], 'nudge-summary-' + keyOf(new Date()) + '.txt', { type: 'text/plain' });

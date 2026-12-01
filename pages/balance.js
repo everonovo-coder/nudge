@@ -68,7 +68,7 @@ PAGES.balance = {
       sec('b-goals', 'Goals', () => goalsBlock(st), { fold: false }),
       sec('b-trend', 'Over time', () => trendBlock(st, hst), { open: true, right: hst ? 'by ' + (hst.monthly ? 'month' : 'week') : '' }),
       sec('b-tags', 'By tag', () => tagsBlock(st), { open: true }),
-      sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly)) + '/yr expected' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
+      sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly / 12)) + '/mo' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
       sec('b-entries', 'Entries', () => entriesBlock(st), { right: es ? es + (es === 1 ? ' entry' : ' entries') : '' }),
       h('button', { class: 'sec', type: 'button', onclick: () => go('shelf') },
         h('span', { class: 'sl', text: 'Game shelf' }), h('span', { class: 'ln' }), h('span', { class: 'sr', text: 'sale ' + (M().shelfPaused ? 'paused' : 'on') }), h('span', { class: 'pm go', 'aria-hidden': 'true' })),
@@ -89,7 +89,7 @@ function balanceHero(st) {
     h('div', { class: 'pills' },
       h('span', null, 'In ', h('b', { style: 'color:var(--accent)', text: '+' + money(st.tin) })),
       h('span', null, 'Out ', h('b', { class: 'out', text: '−' + money(st.tout).replace('−', '') })),
-      st.yearly > 0 && h('span', null, 'Expected ', h('b', { text: '+' + money(Math.round(st.yearly / 12 * 100) / 100) + '/mo' }))),
+      st.yearly > 0 && h('span', null, 'Expected ', h('b', { text: '+' + money(Math.round(st.yearly / 12)) + '/mo' }))),
     h('div', { class: 'savline' },
       h('button', { class: 'link acc', type: 'button', style: 'min-height:36px;padding:0', onclick: () => formSheet('savings', 'Savings', () => savingsPanel(moneyState())) }, 'Savings ' + money(st.savings)),
       h('span', { text: '·' }),
@@ -144,34 +144,30 @@ function goalsBlock(st) {
   const total = sum(rows, r => r.target), toGo = sum(rows, r => r.target - r.funded);
   const cards = rows.map(({ g, target, funded }) => {
     const done = target > 0 && funded >= target;
-    return h('div', { class: 'goal' },
+    const meta = [g.cat, g.due && 'by ' + fmtDate(g.due)].filter(Boolean).join(' · ');
+    return h('div', { class: 'goal tap', role: 'button', tabindex: '0', 'aria-label': 'Edit ' + g.name, onclick: () => formSheet('goal', 'Edit goal', () => goalForm(g)) },
       h('div', { class: 'gt' }, h('span', { class: 'gn', text: g.name }),
         h('span', { class: 'gf' }, done ? h('span', { style: 'color:var(--accent)', text: '✓ Covered' }) : [h('b', { text: money(funded) }), ' of ' + money(target)])),
       h('div', { class: 'bar' }, h('i', { style: 'width:' + (target > 0 ? (funded / target) * 100 : 0) + '%' })),
       h('div', { class: 'gm' },
         h('span', { class: 'lvl', title: lvl(g) + ' priority', 'aria-label': lvl(g) + ' priority' }, [0, 1, 2].map(n => h('i', { class: n < 3 - LEVELS.indexOf(lvl(g)) ? 'on' : null }))),
-        h('span', { class: 'sp' }),
-        h('button', { class: 'mini', type: 'button', onclick: () => formSheet('goal', 'Edit goal', () => goalForm(g)) }, 'Edit'),
-        h('button', { class: 'mini', type: 'button', onclick: () => {
-          const all = M().goals, n = all.indexOf(g); all.splice(n, 1); commit();
-          toast('Goal removed.', () => { all.splice(n, 0, g); commit(); });
-        } }, 'Remove')));
+        meta && h('span', { text: meta })));
   });
   return h('div', { class: 'blk' },
     rows.length > 0 && [
       h('div', { class: 'segbar', role: 'img', 'aria-label': money(total - toGo) + ' of ' + money(total) + ' covered' },
         rows.map(r => h('span', { style: 'flex:' + Math.max(r.target, 1) }, h('i', { style: 'width:' + (r.target > 0 ? (r.funded / r.target) * 100 : 0) + '%' })))),
-      h('p', { class: 'small', text: toGo > 0 ? money(toGo) + ' to go' : 'All goals covered' })],
+      toGo > 0 && h('p', { class: 'small', text: money(toGo) + ' to go' })],
     rows.length ? h('div', { class: 'card' }, cards) : empty('No goals yet.'),
-    h('button', { class: 'btn wide', type: 'button', onclick: () => formSheet('goal', 'New goal', () => goalForm(null)) }, '+ Add a goal'));
+    h('button', { class: 'btn wide', type: 'button', onclick: () => formSheet('goal', 'Add a goal', () => goalForm(null)) }, '+ Add a goal'));
 }
 function goalForm(g) {
   const key = g ? 'ge-' : 'g-';
   const cats = [...new Set([...CONFIG.goalCategories, ...M().goals.map(x => x.cat).filter(Boolean)])];
   const name = field({ 'data-keep': key + 'name', placeholder: 'What for', value: g ? g.name : '', maxlength: 60, 'aria-label': 'Goal' });
-  const price = field({ 'data-keep': key + 'price', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'Price $', value: g ? g.target : '', 'aria-label': 'Price before tax' });
+  const price = field({ 'data-keep': key + 'price', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: '$', value: g ? g.target : '', 'aria-label': 'Price before tax' });
   const taxed = h('input', { type: 'checkbox', 'data-keep': key + 'tax', checked: g ? g.taxed !== false : true });
-  const level = selectField({ 'data-keep': key + 'lvl', 'aria-label': 'Priority' }, LEVELS.map(l => ({ v: l, l: l + ' priority' })), g ? lvl(g) : 'Medium');
+  const level = selectField({ 'data-keep': key + 'lvl', 'aria-label': 'Priority' }, LEVELS, g ? lvl(g) : 'Medium');
   const cat = selectField({ 'data-keep': key + 'cat', 'aria-label': 'Category' }, [{ v: '', l: 'No category' }].concat(cats, [{ v: '__new', l: 'Custom…' }]), g ? g.cat || '' : '');
   const custom = field({ 'data-keep': key + 'custom', placeholder: 'Category name', maxlength: 24 });
   // follow what the dropdown shows, including after a redraw restores it
@@ -179,6 +175,7 @@ function goalForm(g) {
   queueMicrotask(() => { custom.hidden = cat.value !== '__new'; });
   cat.addEventListener('change', () => { custom.hidden = cat.value !== '__new'; if (!custom.hidden) custom.focus(); });
   const due = field({ 'data-keep': key + 'due', type: 'date', value: g ? g.due || '' : '', 'aria-label': 'By when (optional)' });
+  if (!(g && g.due)) due.placeholder = 'optional';
   const saveIt = () => {
     const v = amount(price.value);
     if (!name.value.trim()) { name.focus(); return; }
@@ -189,13 +186,20 @@ function goalForm(g) {
     commit(); closeSheet();
   };
   return h('div', { class: 'form' },
-    name, h('div', { class: 'frow' }, price, h('label', { class: 'check fixed' }, taxed, '+ ' + CONFIG.salesTax + '% tax')),
-    h('div', { class: 'frow' }, level, cat), custom,
-    h('span', { class: 'lbl', text: 'By when (optional)' }), due,
-    g && h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Order' }),
-      h('button', { class: 'mini fixed', type: 'button', onclick: () => moveGoal(g, -1) }, '\u2191 Up'),
-      h('button', { class: 'mini fixed', type: 'button', onclick: () => moveGoal(g, 1) }, '\u2193 Down')),
-    h('button', { class: 'btn primary wide', type: 'button', onclick: saveIt }, g ? 'Save' : 'Add goal'));
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Goal' }), name),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Price' }), price, h('label', { class: 'check fixed' }, taxed, '+ ' + CONFIG.salesTax + '% tax')),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Priority' }), level),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Category' }), cat), custom,
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'By when' }), due),
+    g && h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Order' }),
+      h('button', { class: 'mini', type: 'button', onclick: () => moveGoal(g, -1) }, '\u2191 Up'),
+      h('button', { class: 'mini', type: 'button', onclick: () => moveGoal(g, 1) }, '\u2193 Down')),
+    h('button', { class: 'btn primary wide', type: 'button', onclick: saveIt }, g ? 'Save' : 'Add goal'),
+    g && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+      const all = M().goals, n = all.indexOf(g); if (n < 0) return;
+      all.splice(n, 1); commit(); closeSheet();
+      toast('Deleted.', () => { all.splice(n, 0, g); commit(); });
+    } }, 'Delete'));
 }
 // Move a goal up or down among the goals of the same priority.
 function moveGoal(g, d) {
@@ -305,18 +309,18 @@ function trendBlock(st, hst) {
   for (let k = lineFrom; k <= t; k = addDays(k, 1)) d += 'V' + yA(endOf[k]) + 'H' + xEnd(k);
   const gA = [band(HA), grid(ticksA, labA, yA),
     goals > 0 && sv('line', { x1: L, x2: W, y1: yA(goals), y2: yA(goals), stroke: 'var(--fg2)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7 }),
-    sv('path', { d: d + 'V' + yA(0) + 'H' + xd(lineFrom) + 'Z', fill: 'var(--accent)', opacity: 0.1 }),
-    sv('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    sv('path', { class: 'wash', d: d + 'V' + yA(0) + 'H' + xd(lineFrom) + 'Z', fill: 'var(--accent)', opacity: 0.1 }),
+    sv('path', { class: 'draw', pathLength: 1, d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
     cur.end != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.end), r: 4.5, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2 }),
     taps(HA)];
   // In and out: a column up for money in and one down for money out in each period, then the period labels,
   // spaced so they never touch (the latest is always labelled).
   const every = Math.ceil(buckets.length * (monthly ? 32 : 44) / PW);
   const gB = [band(B1), grid(ticksB, labB, yB),
-    flows && buckets.map(b => {
+    flows && buckets.map((b, i) => {
       const x0 = xd(b.from), x1 = xd(b.to), w = Math.min(22, (x1 - x0) * 0.56), x = (x0 + x1 - w) / 2, dim = picked && picked !== b ? 0.45 : 1;
-      return [b.tin > 0 && sv('path', { d: colPath(x, w, yB(0) - 1, Math.min(yB(b.tin), yB(0) - 3)), fill: 'var(--accent)', opacity: dim }),
-        b.tout > 0 && sv('path', { d: colPath(x, w, yB(0) + 1, Math.max(yB(-b.tout), yB(0) + 3)), fill: 'var(--out)', opacity: dim })];
+      return [b.tin > 0 && sv('path', { class: 'cb', style: '--i:' + i, d: colPath(x, w, yB(0) - 1, Math.min(yB(b.tin), yB(0) - 3)), fill: 'var(--accent)', opacity: dim }),
+        b.tout > 0 && sv('path', { class: 'cb down', style: '--i:' + i, d: colPath(x, w, yB(0) + 1, Math.max(yB(-b.tout), yB(0) + 3)), fill: 'var(--out)', opacity: dim })];
     }),
     buckets.map((b, i) => {
       if ((buckets.length - 1 - i) % every) return null;
@@ -373,19 +377,21 @@ function tagsBlock(st) {
 /* ── Log money ────────────────────────────────────────────── */
 function logMoneyForm() {
   const B = UI.bal, names = streamList().filter(x => !x.auto).map(x => x.name);
-  const amt = field({ 'data-keep': 'm-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: 'Amount ($)', 'aria-label': 'Amount' });
+  const amt = field({ 'data-keep': 'm-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: '$', 'aria-label': 'Amount' });
   const stream = selectField({ 'data-keep': 'm-stream', 'aria-label': 'Stream' },
-    [{ v: '', l: B.dir === 'in' ? 'Where from? (optional)' : 'No stream' }].concat(names, [{ v: '__new', l: 'New stream…' }]), B.stream);
+    [{ v: '', l: 'No stream' }].concat(names, [{ v: '__new', l: 'New stream…' }]), B.stream);
   const newName = field({ 'data-keep': 'm-newstream', placeholder: 'New stream name', maxlength: 40 });
   newName.hidden = B.stream !== '__new';
   stream.addEventListener('change', () => { B.stream = stream.value; newName.hidden = stream.value !== '__new'; if (!newName.hidden) newName.focus(); });
-  const note = field({ 'data-keep': 'm-note', placeholder: B.dir === 'in' ? 'Note (optional)' : 'What for? (optional)', maxlength: 80 });
+  const note = field({ 'data-keep': 'm-note', placeholder: B.dir === 'in' ? 'optional' : 'What for? (optional)', maxlength: 80, 'aria-label': 'Note' });
   const date = field({ 'data-keep': 'm-date', type: 'date', value: todayCal(), 'aria-label': 'Date' });
   const tags = tagPicker(B, 'm-', refresh);
   return h('div', { class: 'form' },
     seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], B.dir, v => { B.dir = v; refresh(); }),
-    amt, B.dir === 'in' && [stream, newName], tags.el, note,
-    h('span', { class: 'lbl', text: 'Date' }), date,
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Amount' }), amt),
+    B.dir === 'in' && [h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Stream' }), stream), newName], tags.el,
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Note' }), note),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Date' }), date),
     h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
       const v = amount(amt.value); if (!(v > 0)) { amt.focus(); return; }
       // only money in belongs to a stream
@@ -430,30 +436,46 @@ function streamsBlock(st) {
     // This stream's share of all money in, as a bar and a percentage.
     const share = allIn > 0 && total > 0 ? total / allIn * 100 : 0, pct = share < 1 ? 'under 1%' : Math.round(share) + '%';
     const under = es.length ? es.length + (es.length === 1 ? ' entry' : ' entries') + (share ? ' · ' + pct + ' of money in' : '') : ex ? money(ex.amount) + ' a ' + (ex.per || 'month') : 'Nothing yet';
-    return h('div', { class: 'goal' },
+    // Tap a stream to rename it or change what you expect from it; the Game shelf opens the shelf.
+    return h('div', { class: 'goal tap', role: 'button', tabindex: '0', 'aria-label': (s.auto ? 'Open ' : 'Edit ') + s.name, onclick: () => (s.auto ? go('shelf') : editStream(s)) },
       h('div', { class: 'gt' }, h('span', { class: 'gn' }, s.name, ex && !es.length && h('span', { class: 'tag', style: 'margin-left:8px', text: 'expected' })), h('span', { class: 'gf', text: '+' + money(total) })),
       share > 0 && h('div', { class: 'bar', role: 'img', 'aria-label': pct + ' of money in' }, h('i', { style: 'width:' + share.toFixed(1) + '%' })),
-      h('div', { class: 'gm' }, h('span', { text: under }), ex && ex.when && h('span', { text: ex.when }), s.note && h('span', { text: s.note }),
-        s.name === SHELF && h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => go('shelf') }, 'View shelf'),
-        !s.auto && h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0', onclick: () => {
-          if (!confirm('Remove the stream “' + s.name + '”? Its entries stay.')) return;
-          M().streams = M().streams.filter(x => x !== s); commit();
-        } }, 'Remove')));
+      h('div', { class: 'gm' }, h('span', { text: under }), ex && ex.when && h('span', { text: ex.when }), s.note && h('span', { text: s.note })));
   });
-  const name = field({ 'data-keep': 's-name', placeholder: 'Stream name', maxlength: 40 });
-  const exp = field({ 'data-keep': 's-exp', type: 'number', inputmode: 'decimal', min: 0, step: 'any', placeholder: 'Expected $ (optional)' });
-  const per = selectField({ 'data-keep': 's-per', 'aria-label': 'How often' }, ['week', 'month', 'quarter', 'year'].map(p => ({ v: p, l: 'a ' + p })), 'month');
-  const when = field({ 'data-keep': 's-when', placeholder: 'When (optional), e.g. around the 20th', maxlength: 60 });
   return h('div', { class: 'blk' },
     rows.length ? h('div', { class: 'card' }, rows) : empty('No streams yet.'),
-    sec('b-addstream', 'Add a stream', () => h('div', { class: 'form' }, name, h('div', { class: 'frow' }, exp, per), when,
-      h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => {
+    h('button', { class: 'btn wide', type: 'button', onclick: () => editStream(null) }, '+ Add a stream'));
+}
+// Add a stream, or change one: its name (its entries follow the new name), what you expect and when.
+function editStream(s) {
+  formSheet('stream', s ? 'Edit stream' : 'Add a stream', () => {
+    const ex = s && s.expected;
+    const name = field({ 'data-keep': 's-name', value: s ? s.name : '', placeholder: 'e.g. Pension, Shifts', maxlength: 40, 'aria-label': 'Stream name' });
+    const exp = field({ 'data-keep': 's-exp', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: ex ? ex.amount : '', placeholder: 'optional', 'aria-label': 'Expected amount' });
+    const per = selectField({ 'data-keep': 's-per', 'aria-label': 'How often' }, ['week', 'month', 'quarter', 'year'].map(p => ({ v: p, l: 'a ' + p })), (ex && ex.per) || 'month');
+    const when = field({ 'data-keep': 's-when', value: (ex && ex.when) || '', placeholder: 'e.g. around the 20th', maxlength: 60, 'aria-label': 'When' });
+    return h('div', { class: 'form' },
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Name' }), name),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Expected $' }), exp, per),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'When' }), when),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         const n = name.value.trim(); if (!n) { name.focus(); return; }
-        if (M().streams.some(x => x.name === n)) { toast('There’s already a stream with that name.'); return; }
-        const v = amount(exp.value);
-        M().streams.push({ id: uid(), name: n, expected: v > 0 ? { amount: v, per: per.value, when: when.value.trim() } : null, note: '' });
-        name.value = exp.value = when.value = ''; commit();
-      } }, 'Add stream')))));
+        if (n === SHELF || M().streams.some(x => x !== s && x.name === n)) { toast('There’s already a stream with that name.'); return; }
+        const v = amount(exp.value), expected = v > 0 ? { amount: v, per: per.value, when: when.value.trim() } : null;
+        if (!s) { M().streams.push({ id: uid(), name: n, expected, note: '' }); commit(); closeSheet(); toast('Stream added.'); return; }
+        const was = { name: s.name, expected: s.expected }, moved = M().entries.filter(e => e.stream === s.name);
+        moved.forEach(e => { e.stream = n; });
+        Object.assign(s, { name: n, expected });
+        commit(); closeSheet();
+        toast('Saved.', () => { moved.forEach(e => { e.stream = was.name; }); Object.assign(s, was); commit(); });
+      } }, s ? 'Save' : 'Add stream'),
+      s && h('p', { class: 'small', text: 'Renaming moves its entries to the new name. Deleting it keeps its entries.' }),
+      s && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+        const all = M().streams, i = all.indexOf(s); if (i < 0) return;
+        all.splice(i, 1); commit(); closeSheet();
+        toast('Deleted. Its entries stay.', () => { all.splice(i, 0, s); commit(); });
+      } }, 'Delete'));
+  });
 }
 // Edit an entry: amount, date, in or out, stream, tag and note. A game sale changes the game;
 // a savings move keeps its direction. Save and Delete both have Undo.
@@ -464,9 +486,9 @@ function editEntry(e) {
 function entryForm(e) {
   const U = UI.ent, sale = e.id.startsWith('g:'), move = e.dir === 'save' || e.dir === 'unsave';
   const game = sale ? M().games.find(g => g.id === e.id.slice(2)) : null;
-  const amt = field({ 'data-keep': 'e-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: e.amount, placeholder: 'Amount ($)', 'aria-label': 'Amount' });
+  const amt = field({ 'data-keep': 'e-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: e.amount, placeholder: '$', 'aria-label': 'Amount' });
   const date = field({ 'data-keep': 'e-date', type: 'date', value: e.date || todayCal(), 'aria-label': 'Date' });
-  const note = field({ 'data-keep': 'e-note', value: e.note || '', placeholder: U.dir === 'in' ? 'Note (optional)' : 'What for? (optional)', maxlength: 80, 'aria-label': 'Note' });
+  const note = field({ 'data-keep': 'e-note', value: e.note || '', placeholder: U.dir === 'in' ? 'optional' : 'What for? (optional)', maxlength: 80, 'aria-label': 'Note' });
   const names = streamList().filter(x => !x.auto).map(x => x.name);
   if (U.stream && U.stream !== '__new' && !names.includes(U.stream)) names.push(U.stream);
   const stream = selectField({ 'data-keep': 'e-stream', 'aria-label': 'Stream' }, [{ v: '', l: 'No stream' }].concat(names, [{ v: '__new', l: 'New stream…' }]), U.stream);
@@ -501,13 +523,13 @@ function entryForm(e) {
     !sale && !move && seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], U.dir, v => { U.dir = v; renderSheet(); }),
     move && h('p', { class: 'small', text: e.dir === 'save' ? 'Moved to savings' : 'Taken out of savings' }),
     sale && h('p', { class: 'small', text: 'Sold on the Game shelf: ' + (game ? game.title : '') }),
-    h('span', { class: 'lbl', text: 'Amount' }), amt,
-    !sale && !move && U.dir === 'in' && [stream, newName],
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Amount' }), amt),
+    !sale && !move && U.dir === 'in' && [h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Stream' }), stream), newName],
     !move && tags.el,
-    !sale && [h('span', { class: 'lbl', text: 'Note' }), note],
-    h('span', { class: 'lbl', text: 'Date' }), date,
+    !sale && h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Note' }), note),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Date' }), date),
     h('button', { class: 'btn primary wide', type: 'button', onclick: save }, 'Save'),
-    h('button', { class: 'btn ghost wide', type: 'button', onclick: () => { closeSheet(); removeEntry(e); } }, sale ? 'Undo the sale' : 'Delete entry'));
+    h('button', { class: 'btn ghost wide', type: 'button', onclick: () => { closeSheet(); removeEntry(e); } }, sale ? 'Undo the sale' : 'Delete'));
 }
 function removeEntry(e) {
   if (e.id.startsWith('g:')) {
@@ -516,29 +538,32 @@ function removeEntry(e) {
   }
   const all = M().entries, n = all.indexOf(e); if (n < 0) return;
   all.splice(n, 1); commit();
-  toast('Entry removed.', () => { all.splice(n, 0, e); commit(); });
+  toast('Deleted.', () => { all.splice(n, 0, e); commit(); });
 }
 
+// Newest first, 60 at a time. Tap an entry to change it or delete it.
 function entriesBlock(st) {
-  const list = st.es.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
-  if (!list.length) return empty('No entries yet.');
-  return h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e => {
-    const sign = e.dir === 'out' ? '−' : e.dir === 'in' ? '+' : '';
-    const label = e.dir === 'save' ? 'To savings' : e.dir === 'unsave' ? 'From savings' : [e.stream, e.note].filter(Boolean).join(' · ') || (e.dir === 'in' ? 'Money in' : 'Money out');
-    const tg = tagOf(e);
-    return h('div', { class: 'tl' },
-      h('span', { class: 't', text: e.date ? fmtDate(e.date) : '' }),
-      h('button', { class: 'w eb', type: 'button', 'aria-label': 'Edit ' + label, onclick: () => editEntry(e) }, h('span', { text: label }), tg && h('span', { class: 'tag', text: tg })),
-      h('span', { class: 'd' + (e.dir === 'out' ? ' out' : ''), style: e.dir === 'in' ? 'color:var(--accent)' : null, text: sign + money(e.amount).replace('−', '') }),
-      h('button', { class: 'x', type: 'button', 'aria-label': 'Remove', onclick: () => removeEntry(e) }, '×'));
-  })));
+  const all = st.es.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+  if (!all.length) return empty('No entries yet.');
+  const n = UI.bal.shown || 60, list = all.slice(0, n);
+  return h('div', { class: 'blk' },
+    h('div', { class: 'card list-card' }, h('div', { class: 'list' }, list.map(e => {
+      const sign = e.dir === 'out' ? '−' : e.dir === 'in' ? '+' : '';
+      const label = e.dir === 'save' ? 'To savings' : e.dir === 'unsave' ? 'From savings' : [e.stream, e.note].filter(Boolean).join(' · ') || (e.dir === 'in' ? 'Money in' : 'Money out');
+      const tg = tagOf(e);
+      return h('div', { class: 'tl tap', role: 'button', tabindex: '0', 'aria-label': 'Edit ' + label, onclick: () => editEntry(e) },
+        h('span', { class: 't', text: e.date ? fmtDate(e.date) : '' }),
+        h('span', { class: 'w eb' }, h('span', { text: label }), tg && h('span', { class: 'tag', text: tg })),
+        h('span', { class: 'd' + (e.dir === 'out' ? ' out' : ''), style: e.dir === 'in' ? 'color:var(--accent)' : null, text: sign + money(e.amount).replace('−', '') }));
+    }))),
+    all.length > n && h('button', { class: 'btn wide', type: 'button', onclick: () => { UI.bal.shown = n + 60; render(); } }, 'Show ' + Math.min(60, all.length - n) + ' more'));
 }
 
 /* ── Game shelf ───────────────────────────────────────────── */
 PAGES.shelf = {
   theme: 'balance',
   render() {
-    UI.shelf = UI.shelf || { filter: 'all', sort: 'title', open: null, plat: CONFIG.gamePlatforms[0] || '', plan: 'Sell' };
+    UI.shelf = UI.shelf || { filter: 'all', sort: 'title', plat: CONFIG.gamePlatforms[0] || '', plan: 'Sell' };
     const games = M().games, r5 = x => Math.round(x / 5) * 5;
     const earned = sum(games.filter(isSold), g => g.sold);
     const left = games.filter(g => g.act === 'Sell' && !isSold(g)), lt = sum(left, g => g.val || 0);
@@ -573,21 +598,37 @@ function gameRow(g) {
     else Object.assign(g, { sold: null, soldAt: null, soldDate: null });
     commit();
   });
-  const open = UI.shelf.open === g.id;
   return [
     h('tr', null,
-      h('td', null, h('button', { type: 'button', style: 'border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit', onclick: () => { UI.shelf.open = open ? null : g.id; render(); } }, g.title), h('span', { class: 'pl', text: g.plat || '' })),
+      h('td', null, h('button', { type: 'button', 'aria-label': 'Edit ' + g.title, style: 'border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit', onclick: () => editGame(g) }, g.title), h('span', { class: 'pl', text: g.plat || '' })),
       h('td', { class: 'v', text: '$' + (g.val || 0) }),
       h('td', null, isSold(g) ? h('span', { class: 'small', text: 'Sold' }) : h('button', { class: 'pill ' + (g.act === 'Keep' ? 'Keep' : 'Sell'), type: 'button', onclick: () => { g.act = g.act === 'Keep' ? 'Sell' : 'Keep'; commit(); } }, g.act === 'Keep' ? 'Keep' : 'Sell')),
       h('td', { style: 'text-align:right' }, sold)),
-    open && h('tr', null, h('td', { colspan: 4, style: 'border-top:0;padding-top:0' }, h('div', { class: 'row-btns' },
-      h('button', { class: 'mini', type: 'button', onclick: () => { const v = prompt('Value of ' + g.title + ' ($)', g.val || ''); const n = amount(v); if (isFinite(n) && n >= 0) { g.val = n; commit(); } } }, 'Change value'),
-      h('button', { class: 'mini', type: 'button', onclick: () => { const t = prompt('Title', g.title); if (t && t.trim()) { g.title = t.trim(); commit(); } } }, 'Rename'),
-      h('button', { class: 'mini', type: 'button', onclick: () => {
-        const all = M().games, n = all.indexOf(g); all.splice(n, 1); UI.shelf.open = null; commit();
-        toast('Removed ' + g.title + '.', () => { all.splice(n, 0, g); commit(); });
-      } }, 'Delete')))),
   ];
+}
+// Tap a game's title: change its title, value or platform, or delete it.
+function editGame(g) {
+  formSheet('game', 'Edit game', () => {
+    const plats = [...new Set([...CONFIG.gamePlatforms, ...M().games.map(x => x.plat).filter(Boolean)])];
+    const title = field({ 'data-keep': 'ge-title', value: g.title, maxlength: 80, 'aria-label': 'Title' });
+    const val = field({ 'data-keep': 'ge-val', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: g.val || 0, 'aria-label': 'Value' });
+    const plat = selectField({ 'data-keep': 'ge-plat', 'aria-label': 'Platform' }, [{ v: '', l: 'None' }].concat(plats), g.plat || '');
+    return h('div', { class: 'form' },
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Title' }), title),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Value $' }), val),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Platform' }), plat),
+      h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+        const t = title.value.trim(); if (!t) { title.focus(); return; }
+        const v = amount(val.value), was = { title: g.title, val: g.val, plat: g.plat };
+        Object.assign(g, { title: t, val: isFinite(v) && v >= 0 ? v : g.val, plat: plat.value });
+        commit(); closeSheet(); toast('Saved.', () => { Object.assign(g, was); commit(); });
+      } }, 'Save'),
+      h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
+        const all = M().games, n = all.indexOf(g); if (n < 0) return;
+        all.splice(n, 1); commit(); closeSheet();
+        toast('Deleted.', () => { all.splice(n, 0, g); commit(); });
+      } }, 'Delete'));
+  });
 }
 function addGameForm(plats) {
   const F = UI.shelf;

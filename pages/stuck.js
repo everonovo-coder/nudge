@@ -24,9 +24,9 @@ const DUMP = { lines: null };
 function stepTo(n) { S.notes.stuckStep = clamp(n, 0, STEPS.length - 1); save(); render(); }
 function stepRing(n, of) {
   const r = 26, c = 2 * Math.PI * r;
-  return sv('svg', { class: 'ring', viewBox: '0 0 64 64', 'aria-hidden': 'true' },
+  return sv('svg', { class: 'ring', viewBox: '0 0 64 64', role: 'img', 'aria-label': 'Step ' + n + ' of ' + of },
     sv('circle', { cx: 32, cy: 32, r, fill: 'none', stroke: 'var(--line2)', 'stroke-width': 5 }),
-    sv('circle', { cx: 32, cy: 32, r, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': `${(c * n / of).toFixed(1)} ${c.toFixed(1)}`, transform: 'rotate(-90 32 32)' }),
+    sv('circle', { class: 'rfill', style: '--len:' + (c * n / of).toFixed(1), cx: 32, cy: 32, r, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': `${(c * n / of).toFixed(1)} ${c.toFixed(1)}`, transform: 'rotate(-90 32 32)' }),
     sv('text', { x: 32, y: 37, 'text-anchor': 'middle', text: n + '/' + of }));
 }
 
@@ -38,7 +38,7 @@ PAGES.stuck = {
       pageHead('Stuck', 'CBT steps'),
       hud(null,
         h('div', { class: 'stephead' }, stepRing(i + 1, STEPS.length),
-          h('div', null, h('span', { class: 'k', text: 'Step ' + (i + 1) + ' of ' + STEPS.length }), h('p', { class: 'q', text: STEPS[i][0] }))),
+          h('p', { class: 'q', text: STEPS[i][0] })),
         h('p', { class: 'hint', text: STEPS[i][1] }),
         h('div', { class: 'row-btns' },
           i > 0 && h('button', { class: 'btn', type: 'button', onclick: () => stepTo(i - 1) }, 'Back'),
