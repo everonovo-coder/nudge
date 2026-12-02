@@ -103,7 +103,7 @@ function tileStatus(id) {
 }
 function tileText(id) {
   const [v, l] = tileStatus(id);
-  return h('span', { class: 'pts' }, h('b', { class: 'tv' + (v.length > 9 ? ' long' : ''), text: v }), l && ' ', l && h('span', { class: 'tsub', text: l }));
+  return h('span', { class: 'pts' }, h('b', { class: 'tv' + (v.length > 9 ? ' long xl' : v.length > 6 ? ' long' : ''), text: v }), l && ' ', l && h('span', { class: 'tsub', text: l }));
 }
 // A small picture per tile: how far through today's dose (or caffeine against the day's limit),
 // last night against the sleep goal, how much of your goals Spendable covers, and the Stuck steps.

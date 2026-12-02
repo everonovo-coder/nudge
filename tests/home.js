@@ -14,6 +14,12 @@ const sheetGone = async p => { await p.waitForTimeout(300); return p.evaluate(()
   ok('tiles show status when empty', (await tiles()) === '– Set your balance | 0 mg caffeine now | – Not logged | Step 1', await tiles());
   await p.evaluate(() => { const H = 3600e3, now = Date.now(); S.money.start = { amount: 500, setAt: now - H }; S.fuel.entries.push({ id: 'c', type: 'medication', item: 'Concerta (methylphenidate)', dose: 18, at: now - 2 * H }); S.rests.push({ start: now - 20 * H, end: now - 12 * H }); S.notes.stuckStep = 2; save(); render(); });
   ok('tiles show live status', /^\$500 to spend \| \d+:\d\d [ap]m Concerta wears off \| 8h last night \| Step \d$/.test(await tiles()), await tiles());
+  // V5.15 finish: long values step down a size so they fit; cards and tiles have a light-catching edge
+  ok('tile values size by length', await p.evaluate(() => { const c = [...document.querySelectorAll('.ptile .tv')].map(e => e.className); return c[0] === 'tv' && c[1] === 'tv long'; }), await p.evaluate(() => [...document.querySelectorAll('.ptile .tv')].map(e => e.className + ':' + e.textContent).join(' ')));
+  await p.evaluate(() => { S.money.start = { amount: 123456.78, setAt: Date.now() }; save(); render(); }); await p.waitForTimeout(150);
+  ok('a six-digit balance still fits its tile', await p.evaluate(() => { const v = document.querySelector('.t-balance .tv'); return v.classList.contains('xl') && v.scrollWidth <= v.clientWidth; }));
+  await p.evaluate(() => { S.money.start = { amount: 500, setAt: Date.now() - 3600e3 }; save(); render(); }); await p.waitForTimeout(150);
+  ok('cards and tiles have a gradient edge', await p.evaluate(() => ['.hud', '.ptile'].every(q => { const cs = getComputedStyle(document.querySelector(q)); return cs.borderTopColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage.split('gradient').length > 3; })));
   ok('date and time under the title', (await p.textContent('.hdate')).includes('Monday, Nov 30') && (await p.textContent('.hdate')).includes('7:30 pm'));
 
   // Coming up with dates
