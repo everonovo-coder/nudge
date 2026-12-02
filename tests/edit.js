@@ -34,7 +34,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
     return f.classList.contains('med') && parseFloat(f.querySelector('i').style.width) === Math.round(medState(S.fuel.entries[0]).pct * 10) / 10
       && hl.querySelector('i').style.width === '58.3%' && hl.querySelector('b').style.left === '58.3%' && hl.querySelector('b').style.width === '16.7%';
   }) && viz[3] === '3 of 7');
-  ok('Stuck tile names the step', (await txt('.t-stuck .pts')) === 'What kind of thought is it?');
+  ok('Stuck tile shows the step number', (await txt('.t-stuck .pts')) === 'Step ' + (await p.evaluate(() => S.notes.stuckStep + 1)), await txt('.t-stuck .pts'));
 
   /* V5.13.1: the pictures line up across each row, whatever the text; the Fuel picture follows its line */
   const tilesAt = () => p.evaluate(() => [...document.querySelectorAll('.ptile')].map(t => {
@@ -51,7 +51,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   });
   ts = await tilesAt();
   ok('still lined up when one tile in a row has two lines and the other one', lined(ts) && ts.some((t, i) => t.lines !== ts[i ^ 1].lines), JSON.stringify(ts));
-  ok('Fuel tile: a refill line shows days left as its picture', (await txt('.t-fuel .pts')) === 'Refill Concerta: 3 days left'
+  ok('Fuel tile: a refill line shows days left as its picture', (await txt('.t-fuel .pts')) === '3 days Concerta refill'
     && await p.evaluate(() => { const f = document.querySelector('.t-fuel .tviz'); return f.classList.contains('refill') && parseFloat(f.querySelector('i').style.width) === 10; }));
   ok('the sleep goal is a stretch of the bar, not a box', await p.evaluate(() => { const b = getComputedStyle(document.querySelector('.t-health .tviz b')); return b.borderTopWidth === '0px' && b.top === '0px'; }));
   await start('2026-12-01T14:00:00', homeData);

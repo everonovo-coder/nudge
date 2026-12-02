@@ -62,14 +62,14 @@ PAGES.home = {
           h('i'), S.rest.on ? 'Resting' : 'Rest')),
       h('p', { class: 'hdate', text: shortDate(k) + ' \u00b7 ' + time12(Date.now()) }),
       h('button', { class: 'xpbar', type: 'button', 'aria-label': 'Level ' + L.n + ', ' + x.xp + ' XP, ' + (L.hi - x.xp) + ' XP to Level ' + (L.n + 1), onclick: () => go('status') },
-        h('i', { style: 'width:' + pct.toFixed(1) + '%' })),
+        xpFill(pct, L)),
       updatedNote(),
       mustCard(k),
       planCard(k),
       h('div', { class: 'tiles4' }, [['balance', 'Balance'], ['fuel', 'Fuel'], ['health', 'Health'], ['stuck', 'Stuck']].map(([id, label]) =>
         h('button', { class: 'ptile t-' + id, type: 'button', onclick: () => go(id) },
           h('span', { class: 'pth' }, icon(id), h('span', { text: label }), h('b', { 'aria-hidden': 'true', text: '\u2192' })),
-          h('span', { class: 'pts', text: tileStatus(id) }),
+          tileText(id),
           tileViz(id)))),
       listSection('today', 'Today'),
       listSection('coming', 'Coming up'),
@@ -82,16 +82,28 @@ PAGES.home = {
   },
 };
 
-// One live line per tile, so you see the state without opening the page.
+// The XP bar. Right after Mark done it starts where it was and fills up to the new amount.
+function xpFill(pct, L) {
+  const from = UI.xpFrom; UI.xpFrom = null;
+  const start = from == null || REDUCED ? pct : clamp((from - L.lo) / (L.hi - L.lo), 0, 1) * 100;
+  const i = h('i', { style: 'width:' + start.toFixed(1) + '%' });
+  if (start !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { i.style.transition = 'width 1s cubic-bezier(.2,.7,.2,1) .2s'; i.style.width = pct.toFixed(1) + '%'; }));
+  return i;
+}
+// Each tile leads with one value, big, and a few words under it.
 function tileStatus(id) {
   try {
     const now = Date.now();
-    if (id === 'balance') { const st = moneyState(); return st.start ? money(st.spendable) + ' to spend' : 'Set your balance'; }
+    if (id === 'balance') { const st = moneyState(); return st.start ? [money(st.spendable), 'to spend'] : ['–', 'Set your balance']; }
     if (id === 'fuel') return fuelTile(now);
-    if (id === 'health') { if (S.health.moving) return 'Moving · ' + dur(Date.now() - S.health.moving.since); const n = lastNight(); return n.ms ? 'Slept ' + dur(n.ms) : 'Last night not logged'; }
-    if (id === 'stuck') return STEPS[clamp(S.notes.stuckStep || 0, 0, STEPS.length - 1)][0];
+    if (id === 'health') { if (S.health.moving) return [dur(Date.now() - S.health.moving.since), 'moving']; const n = lastNight(); return n.ms ? [dur(n.ms), 'last night'] : ['–', 'Not logged']; }
+    if (id === 'stuck') return ['Step ' + (clamp(S.notes.stuckStep || 0, 0, STEPS.length - 1) + 1), ''];
   } catch (e) {}
-  return '';
+  return ['', ''];
+}
+function tileText(id) {
+  const [v, l] = tileStatus(id);
+  return h('span', { class: 'pts' }, h('b', { class: 'tv' + (v.length > 9 ? ' long' : ''), text: v }), l && ' ', l && h('span', { class: 'tsub', text: l }));
 }
 // A small picture per tile: how far through today's dose (or caffeine against the day's limit),
 // last night against the sleep goal, how much of your goals Spendable covers, and the Stuck steps.
@@ -174,7 +186,7 @@ function mustCard(k) {
     h('button', {
       class: 'btn wide mdone' + (special && !done ? '' : ' primary'), type: 'button', disabled: done ? true : null,
       onclick: e => celebrate(e, () => {
-        m.doneAt = Date.now(); UI.glowMust = true; commit();
+        UI.xpFrom = xpNow().xp; m.doneAt = Date.now(); UI.glowMust = true; commit();
         toast('Must done \u00b7 +' + CONFIG.xpPerMust + ' XP', () => { m.doneAt = null; commit(); });
       }),
     }, done ? 'Done \u00b7 +' + CONFIG.xpPerMust + ' XP' : 'Mark done'),
@@ -247,7 +259,6 @@ function remindMust(m) {
   formSheet('remind', 'Remind me', () => {
     const t = field({ 'data-keep': 'rm-time', type: 'time', value: dv, 'aria-label': 'Time' });
     return h('div', { class: 'form' },
-      h('p', { class: 'small', text: 'Puts the must in your calendar at this time. Your calendar sends the reminder, even when Nudge is closed.' }),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }), t),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         if (!t.value) { t.focus(); return; }
@@ -427,7 +438,7 @@ function itemRow(it) {
   return h('div', null,
     h('div', { class: 'item' + (it.doneAt ? ' done' : '') },
       h('button', { class: 'ck' + (it.doneAt ? ' on' : ''), type: 'button', 'aria-label': it.doneAt ? 'Mark not done' : 'Mark done',
-        onclick: e => { if (!it.doneAt) { pop(e.currentTarget); buzz(12); SOUND.tick(); } it.doneAt = it.doneAt ? null : Date.now(); commit(); } }, h('span')),
+        onclick: e => { if (it.doneAt) { it.doneAt = null; commit(); } else tickAway(e.currentTarget, () => { it.doneAt = Date.now(); }); } }, h('span')),
       h('button', { class: 'txt', type: 'button', onclick: () => openItem(it) }, it.text),
       label && h('span', { class: 'val' + (it.date && it.date < today() ? ' past' : ''), text: label })));
 }
@@ -535,7 +546,6 @@ PAGES.status = {
       h('section', { class: 'card list-card' }, h('div', { class: 'list' },
         logRow('Days', 'Days with Nudge', String(days)))),
       sec('st-xp', 'Where the XP came from', () => h('div', { class: 'blk' },
-        h('p', { class: 'note', text: CONFIG.xpPerMust + ' XP each day you tap Mark done on the must, once a day. You started with ' + CONFIG.startXp + ' XP. XP only goes up.' }),
         S.xpCarry > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
           logRow('Before', 'Musts done in your old Nudge', '+' + S.xpCarry),
           (S.xpHistory || []).map(d => logRow(d.label, d.note, '+' + d.xp)))),

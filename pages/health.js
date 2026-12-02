@@ -147,7 +147,6 @@ function editNight(r, k) {
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Night of' }), day),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Went to bed' }), bed),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Got up' }), up),
-      h('p', { class: 'small', text: 'A bedtime after midnight still counts as that night.' }),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         if (!day.value || !bed.value || !up.value) return;
         const span = nightSpan(day.value, bed.value, up.value), ms = span.end - span.start;
@@ -201,7 +200,7 @@ function sleepChart(ns) {
   const p = pick && ns.find(n => n.k === pick);
   return h('div', { class: 'blk', style: 'gap:6px' },
     sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Hours of sleep for the last 14 nights, each under the day you went to bed' }, g),
-    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' night · ' + (p.ms ? dur(p.ms) + ' · ' + time12(p.start) + ' → ' + time12(p.end) + awake(p) : 'not logged') : 'Tap a bar to see or change a night. Shaded band: ' + g0 + ' to ' + g1 + ' hours.' }),
+    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' night · ' + (p.ms ? dur(p.ms) + ' · ' + time12(p.start) + ' → ' + time12(p.end) + awake(p) : 'not logged') : '' }),
     p && h('button', { class: 'link acc', type: 'button', style: 'min-height:40px;padding:0', onclick: () => editNight(p.ms ? nightRest(p.k) : null, p.k) }, p.ms ? 'Edit this night' : 'Add this night'));
 }
 
@@ -275,8 +274,7 @@ function moveToday(k) {
     const r = resetNow(), n = es.filter(e => e.reset).length;
     box = [
       h('div', { class: 'card movecard' },
-        h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); startMove(); } }, 'Start moving'),
-        h('p', { class: 'small', style: 'text-align:center', text: 'Tap when you head out or start, then Done when you stop. It times itself.' })),
+        h('button', { class: 'btn primary wide', type: 'button', onclick: e => { pop(e.currentTarget); startMove(); } }, 'Start moving')),
       r && h('div', { class: 'card movecard reset' },
         h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Stuck? Quick reset' }), n ? h('span', { class: 'tag', text: n + ' today' }) : null),
         h('p', { class: 'resettext' }, r.text, h('small', { text: ' · ' + r.minutes + ' min' })),
@@ -371,6 +369,6 @@ function moveBars() {
   const p = pick && days.find(d => d.k === pick), es = p ? healthOn(p.k).filter(e => e.kind === 'move') : [];
   return h('div', { class: 'blk', style: 'gap:6px' },
     sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Minutes of movement for the last 7 days' }, g),
-    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' · ' + (p.m ? p.m + ' min' : 'nothing logged') : 'Tap a day to see or change its moves.' }),
+    h('p', { class: 'readout', text: p ? dayLabel(p.k) + ' · ' + (p.m ? p.m + ' min' : 'nothing logged') : '' }),
     es.length > 0 && moveList(es));
 }

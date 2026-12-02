@@ -5,6 +5,14 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.14', date: 'Dec 1', items: [
+    'Fewer words. Each Home tile leads with one big number: money to spend, when your med wears off or days to a refill, last night’s sleep, your Stuck step.',
+    'Your med card is a bar from when you took it to when it wears off, and the refill is a bar of days left.',
+    'The explanations under buttons and charts are gone. Fuel’s chart key is under Key and sources.',
+    'Pages slide in from the right and back out to the left. Ticking an item off fills the circle, strikes it through and folds it into Done.',
+    'After Mark done, the XP bar fills from where it was. The must card has a slow light across it, the Rest dot breathes, and the now point on Fuel’s chart pulses.',
+    'Tiles, buttons and rows answer when you press them. With reduced motion on in your phone’s settings, all of this stays still.',
+  ] },
   { v: '5.13.1', date: 'Dec 1', items: [
     'Home tiles: the bars sit at the bottom of each tile, so they line up across a row whatever the text.',
     'The sleep goal on the Health tile is a lighter stretch of the bar instead of a box.',

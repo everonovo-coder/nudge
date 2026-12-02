@@ -88,14 +88,10 @@ function rightNow(k) {
   const rate = rateTarget(k), shown = mine.some(m => takenToday(m, k) === rate) || extra.includes(rate);
   const guide = h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›');
   return hud(null,
-    h('span', { class: 'k', text: 'Right now' }),
     mine.length || extra.length
       ? h('div', { class: 'mymeds hero' }, mine.map(m => medCard(m, rate)), extra.map(e => medRow(e, rate)),
-          rate && !shown && h('div', { class: 'mymed' }, rateRow(rate, true)),
-          h('div', { class: 'qhead' }, guide,
-            h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, mine.length ? '+ Add a med' : '+ Add my med')))
+          rate && !shown && h('div', { class: 'mymed' }, rateRow(rate, true)))
       : h('div', { class: 'addmed' },
-          h('p', { class: 'small', text: 'Add your med for one-tap logging, a daily reminder and a refill countdown.' }),
           rate && h('div', { class: 'mymed' }, rateRow(rate, true)),
           h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: () => editMed(null) }, 'Add my med'), guide)),
     h('div', { class: 'nowrow' }, gauge(cafAt(now)), dayTotal(k)));
@@ -124,8 +120,11 @@ function medRow(e, rate) {
   const st = medState(e), name = shortName(e.item) + (e.dose ? ' ' + e.dose + ' mg' : '');
   return h('div', { class: 'mymed' },
     h('div', { class: 'mmh' }, h('span', { class: 'mmn', text: name })),
-    h('span', { class: 'mmt ok' + (st.soon ? ' soon' : ''), text: 'Taken ' + time12(e.at) + ' · ' + st.text }),
-    h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
+    h('div', { class: 'dose' },
+      h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
+      h('div', { class: 'ends' },
+        h('span', { class: 'mmat', text: time12(e.at) }),
+        h('span', { class: 'mmt ok' + (st.soon ? ' soon' : ''), text: st.text }))),
     rate === e && rateRow(e));
 }
 // Caffeine in the body now, 0 to gaugeMax mg. The daily limit is about intake, not what's in the body,
@@ -178,10 +177,10 @@ function logBlock() {
   return h('div', { class: 'blk' },
     atRow,
     usuals.length > 0 && [
-      h('div', { class: 'qhead' }, h('span', { class: 'k', text: F.editUsual ? 'Tap one to change it' : 'My usual · tap to log' }),
+      h('div', { class: 'qhead' }, h('span', { class: 'k', text: F.editUsual ? 'Tap one to change it' : 'My usual' }),
         h('button', { class: 'link', type: 'button', style: 'min-height:32px;padding:0', onclick: () => { F.editUsual = !F.editUsual; render(); } }, F.editUsual ? 'Done' : 'Edit')),
       h('div', { class: 'chips' }, usuals.map(u => chipFor(u, true)))],
-    recent.length > 0 && [h('span', { class: 'k', text: 'Recent · tap to log' }), h('div', { class: 'chips' }, recent.map(e => chipFor(e, false)))],
+    recent.length > 0 && [h('span', { class: 'k', text: 'Recent' }), h('div', { class: 'chips' }, recent.map(e => chipFor(e, false)))],
     // With nothing to tap yet, the form is right here; after that it folds into "Something else".
     chips ? sec('fuel-else', 'Something else', fuelForm) : h('div', { class: 'card' }, fuelForm()));
 }
@@ -318,7 +317,6 @@ function editUsual(u) {
     const w = whatFields(u, 'fu');
     return h('div', { class: 'form fe' },
       w.rows,
-      h('p', { class: 'small', text: 'Changes what one tap logs from now on. Past entries stay as they were.' }),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         const v = w.read(); if (!v) return;
         const was = Object.assign({}, u);
@@ -342,7 +340,9 @@ function timelineBlock() {
       // one tap shows what one more of your usual drink now would do
       F.day === 0 && h('button', { class: 'mini more' + (F.more ? ' on' : ''), type: 'button', 'aria-pressed': F.more ? 'true' : 'false', 'aria-label': 'Show what one more ' + Math.round(usualDrink().mg) + ' mg drink now would do', onclick: () => { F.more = !F.more; render(); } }, '+1 drink')),
     timeline(k),
-    h('p', { class: 'small', text: 'Estimates, not your dose.' }),
+    h('div', { class: 'qhead' },
+      h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›'),
+      myMeds().length > 0 && h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, '+ Add a med')),
     sourcesBlock()), { fold: false, right: F.day === 0 ? 'today' : dayLabel(k) });
 }
 function timeline(k) {
@@ -435,6 +435,7 @@ function timeline(k) {
     const x = X(now);
     g.push(sv('line', { x1: x, x2: x, y1: T0 - 4, y2: H - 18, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
     if (x < W - 130 || meds.length) g.push(sv('text', { x: clamp(x, 14, W - 14), y: T0 - 3, 'text-anchor': 'middle', style: 'fill:var(--accent)', text: 'now' }));
+    g.push(sv('circle', { class: 'nowring', cx: x, cy: Y(cafAt(now)).toFixed(1), r: 4.5, fill: 'none', stroke: COL.curve, 'stroke-width': 2, 'aria-hidden': 'true' }));
     g.push(sv('circle', { class: 'nowdot', cx: x, cy: Y(cafAt(now)).toFixed(1), r: 4.5, fill: COL.curve, stroke: 'var(--bg)', 'stroke-width': 2 }));
   }
   const pickT = UI.pick.fuel;
@@ -448,25 +449,25 @@ function timeline(k) {
     const r = svg.getBoundingClientRect();
     UI.pick.fuel = start + ((ev.clientX - r.left) / r.width) * (end - start); render();
   });
-  let readout = 'Tap the chart to see a time.';
+  let readout = '';
   if (pickT && pickT >= start && pickT <= end) {
     const act = activeMeds(pickT).filter(a => pickT >= a.e.at + (a.info.onset != null ? a.info.onset : 1) * 36e5 && pickT <= a.until);
     readout = time12(pickT) + ' · ~' + Math.round(cafAt(pickT)) + ' mg caffeine' + (act.length ? ' · ' + act.map(a => shortName(a.e.item)).join(', ') + ' typically active' : '');
   }
   return h('div', { class: 'blk', style: 'gap:6px' },
     svg,
-    h('p', { class: 'readout', text: readout }),
+    readout && h('p', { class: 'readout', text: readout }));
+}
+function sourcesBlock() {
+  return h('details', { class: 'sources' },
+    h('summary', null, 'Key and sources'),
     h('div', { class: 'legend' },
       h('span', null, h('i', { style: 'background:' + COL.med }), 'Meds, typical'),
       h('span', null, h('i', { style: 'background:' + COL.felt }), 'Caffeine felt'),
       h('span', null, h('i', { style: 'height:3px;background:' + COL.curve }), 'Caffeine in body'),
       h('span', null, h('i', { style: 'width:2px;background:var(--fg)' }), 'Med peak level'),
-      h('span', null, h('b', { class: 'moonk', text: '☾' }), 'Bedtime')));
-}
-function sourcesBlock() {
-  return h('details', { class: 'sources' },
-    h('summary', null, 'Sources and details'),
-    h('p', null, 'The caffeine curve uses the mg you log, an average ' + CONFIG.caffeineHalfLifeHours + '-hour half-life and about 45 minutes to peak. Real half-life varies a lot between people. Caffeine is typically felt from about 30 minutes to 4 to 6 hours after a drink. Medication bands are typical figures from product information, not scaled to your dose; yours may differ. Peak blood level is not the same as when it kicks in. Where no start time is published, the first hour is a dashed placeholder. Questions about timing or doses go to your prescriber.'),
+      h('span', null, h('b', { class: 'moonk', text: '☾' }), 'Bedtime')),
+    h('p', null, 'Estimates, not your dose. The caffeine curve uses the mg you log, an average ' + CONFIG.caffeineHalfLifeHours + '-hour half-life and about 45 minutes to peak. Real half-life varies a lot between people. Caffeine is typically felt from about 30 minutes to 4 to 6 hours after a drink. Medication bands are typical figures from product information, not scaled to your dose; yours may differ. Peak blood level is not the same as when it kicks in. Where no start time is published, the first hour is a dashed placeholder. Questions about timing or doses go to your prescriber.'),
     h('ul', null, Object.entries(MEDINFO).map(([n, i]) => h('li', null, h('b', { style: 'color:var(--fg2);font-weight:500', text: shortName(n) + ': ' }), i.cite || i.none))));
 }
 

@@ -47,7 +47,7 @@ const txt = (p, s) => p.textContent(s);
   await p.locator('.listsec', { hasText: 'Coming up' }).locator('button[type=submit]').click();
   ok('Today rows show a short value on the right', (await txt(p, '.listsec >> nth=0')).includes('Sort old papers') && (await p.locator('.listsec').first().locator('.val').first().textContent()) === '$$$');
   ok('Coming up row with its day', (await p.locator('.listsec', { hasText: 'Coming up' }).locator('.val').textContent()) === 'Wed');
-  await p.locator('.listsec').first().locator('.item', { hasText: 'Laundry' }).locator('.ck').click();
+  await p.locator('.listsec').first().locator('.item', { hasText: 'Laundry' }).locator('.ck').click(); await p.waitForTimeout(800);   // it folds away first
   ok('ticked item moves to Done, struck through', (await p.locator('.listsec.muted .item.done', { hasText: 'Laundry' }).count()) === 1);
   await p.locator('.listsec').first().locator('.txt', { hasText: 'Sort old papers' }).click();
   await p.locator('.sheet .seg button', { hasText: 'Coming up' }).click();
@@ -105,7 +105,7 @@ const txt = (p, s) => p.textContent(s);
 
   /* FUEL */
   await p.click('.ptile.t-fuel');
-  ok('fuel: Right now with meds line and gauge', (await txt(p, '.hud')).includes('Right now') && (await p.locator('.gauge').count()) === 1 && (await p.locator('.hud .addmed .btn', { hasText: 'Add my med' }).count()) === 1);
+  ok('fuel: Right now with meds line and gauge', (await p.locator('.gauge').count()) === 1 && (await p.locator('.hud .addmed .btn', { hasText: 'Add my med' }).count()) === 1);
   ok('today total sits beside the gauge, not on it', (await p.locator('.gauge line').count()) === 0 && (await txt(p, '.daytot')).includes('/ 400 mg'));
   await openSec(p, 'Something else');
   await p.selectOption('[data-keep="f-drink"]', 'Coffee, brewed (1 cup)');
@@ -120,7 +120,7 @@ const txt = (p, s) => p.textContent(s);
   await p.click('.btn.primary:has-text("Log it")');
   s = await st(p);
   ok('logged at the chosen time', Math.abs(s.fuel.entries[1].at - (Date.now() - 2 * 3600e3)) < 120e3 && s.fuel.entries[1].dose === 18);
-  ok('med shows in Right now with its state and meter', /Concerta 18 mg/.test(await txt(p, '.hud .mymeds')) && /Taken .* · active to ~/.test(await txt(p, '.hud .mymeds .mmt')) && (await p.locator('.hud .mymeds .bar').count()) === 1);
+  ok('med shows in Right now with its state and meter', /Concerta 18 mg/.test(await txt(p, '.hud .mymeds')) && /^active to ~/.test(await txt(p, '.hud .mymeds .mmt')) && (await p.locator('.hud .mymeds .bar').count()) === 1);
   ok('after logging, At is back to now', (await p.locator('button:has-text("Back to now")').count()) === 0);
   await p.locator('.chip.acc', { hasText: 'Coffee' }).click();
   ok('usual chip logs', (await st(p)).fuel.entries.length === 3);
@@ -169,7 +169,7 @@ const txt = (p, s) => p.textContent(s);
 
   /* BALANCE */
   await p.click('.ptile.t-balance');
-  ok('balance page name and hero', (await txt(p, '.ttl')) === 'Balance' && (await txt(p, '.hud')).includes('Not set yet'));
+  ok('balance page name and hero', (await txt(p, '.ttl')) === 'Balance' && (await txt(p, '.hud')).includes('Adjust balance'));
   await p.click('.hud button:has-text("Adjust balance")');
   await p.fill('[data-keep="b-set"]', '500'); await p.click('.sheet .btn.primary'); await sheetGone(p);
   ok('Money in and Money out sit in the top frame', (await p.locator('.hud .hlog .btn').allTextContents()).join() === '+ Money in,− Money out' && (await p.locator('button.sec', { hasText: 'Log money' }).count()) === 0);
