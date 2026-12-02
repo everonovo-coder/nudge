@@ -5,6 +5,12 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.15', date: 'Dec 1', items: [
+    'A new finish on the same layout and colours. Card edges catch the light in each page’s colour, and two soft lights sit behind each page.',
+    'Big numbers are larger and finer, page titles are larger, and small labels are spaced capitals.',
+    'Main buttons are glossy with a coloured glow under them. Bars glow, and so does Fuel’s caffeine curve.',
+    'Home tiles are taller, with the value up front and a colour chip behind each icon.',
+  ] },
   { v: '5.14.1', date: 'Dec 1', items: [
     'Fuel: with no usual time set for a med, Took it goes across the card instead of leaving a gap beside it.',
   ] },
