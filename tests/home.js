@@ -23,6 +23,13 @@ const sheetGone = async p => { await p.waitForTimeout(300); return p.evaluate(()
     const cs = q => getComputedStyle(document.querySelector(q));
     return ['.hud', '.ptile', '.btn.primary', '.xpbar i', '.tviz i'].every(q => cs(q).boxShadow === 'none') && cs('.btn.primary').backgroundImage === 'none' && cs('.ptile').borderTopColor !== 'rgba(0, 0, 0, 0)' && cs('.hud').borderTopColor !== 'rgba(0, 0, 0, 0)' && cs('.ttl').backgroundImage === 'none';
   }));
+  ok('every page sits on the same neutral surfaces (Rest’s resting state keeps its own)', await p.evaluate(() => {
+    const el = document.documentElement, was = el.dataset.tab;
+    const read = () => { const cs = getComputedStyle(el); return ['--bg', '--raise', '--line', '--fg'].map(v => cs.getPropertyValue(v).trim()).join(' '); };
+    const vals = ['home', 'fuel', 'health', 'balance', 'stuck', 'rest'].map(t => { el.dataset.tab = t; return read(); });
+    el.dataset.tab = 'resting'; const resting = read(); el.dataset.tab = was;
+    return vals.every(v => v === vals[0]) && vals[0].startsWith('#0a0c0f') && resting !== vals[0];
+  }));
   ok('date and time under the title', (await p.textContent('.hdate')).includes('Monday, Nov 30') && (await p.textContent('.hdate')).includes('7:30 pm'));
 
   // Coming up with dates

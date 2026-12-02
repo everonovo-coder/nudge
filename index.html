@@ -591,6 +591,10 @@ textarea.field{resize:vertical;line-height:1.4}
 .item .txt{font-size:16.5px}
 .mymed .mmn{font-size:20px;letter-spacing:-.01em}
 @media (max-width:380px){.brandline .ttl{font-size:29px}.brandline .ver{font-size:12px}}
+/* colour: neutral charcoal surfaces and text on every page; the page colour stays on accents only (Rest's resting state keeps its violet) */
+:root,html[data-tab]:not([data-tab=resting]),.t-stuck,.t-checkin{--bg:#0a0c0f;--raise:#14171c;--raise2:#1b1f25;--field:#0f1216;--line:#232830;--line2:#313844;--fg:#f3f5f8;--fg2:#c9ced6;--muted:#8b93a0}
+.ptile{border-color:color-mix(in srgb,var(--pc) 34%,transparent);background:color-mix(in srgb,var(--pc) 5%,var(--raise))}
+.ptile .pth svg{background:color-mix(in srgb,var(--pc) 16%,transparent)}
 </style>
 </head>
 <body>
@@ -598,18 +602,18 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.16"></script>
-<script src="core.js?v=5.16"></script>
-<script src="pages/home.js?v=5.16"></script>
-<script src="pages/stuck.js?v=5.16"></script>
-<script src="pages/rest.js?v=5.16"></script>
-<script src="pages/fuel.js?v=5.16"></script>
-<script src="pages/meds.js?v=5.16"></script>
-<script src="pages/health.js?v=5.16"></script>
-<script src="pages/balance.js?v=5.16"></script>
-<script src="pages/more.js?v=5.16"></script>
-<script src="pages/notes.js?v=5.16"></script>
-<script src="pages/claude.js?v=5.16"></script>
+<script src="settings.js?v=5.16.1"></script>
+<script src="core.js?v=5.16.1"></script>
+<script src="pages/home.js?v=5.16.1"></script>
+<script src="pages/stuck.js?v=5.16.1"></script>
+<script src="pages/rest.js?v=5.16.1"></script>
+<script src="pages/fuel.js?v=5.16.1"></script>
+<script src="pages/meds.js?v=5.16.1"></script>
+<script src="pages/health.js?v=5.16.1"></script>
+<script src="pages/balance.js?v=5.16.1"></script>
+<script src="pages/more.js?v=5.16.1"></script>
+<script src="pages/notes.js?v=5.16.1"></script>
+<script src="pages/claude.js?v=5.16.1"></script>
 <script>boot();</script>
 </body>
 </html>
