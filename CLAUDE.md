@@ -36,8 +36,10 @@ Version numbers (pick the number yourself; the owner shouldn't have to):
 2. Add an entry at the top of `NOTES` in `pages/notes.js`, dated in the owner's local time (Eastern). Home shows "Updated to" once after each release.
 3. New saved fields go in `fresh()`, and `upgrade()` must handle data that doesn't have them.
 4. Run `bash tests/run.sh`; every suite must pass. Add or update tests for what changed.
-5. Check the diff for personal details, commit, push to `main`. The Pages workflow deploys in about a minute (`gh run list`). The installed app picks up the new version the next time it's opened.
+5. Check the diff for personal details, commit, push to `main`. The "Test and deploy" workflow runs every suite again and deploys only if they all pass, in about five minutes (`gh run list`). If it fails, the live app stays on the last good version. The installed app picks up the new version the next time it's opened.
 
 ## Tests
 
 `bash tests/run.sh` serves this folder on port 8123 and runs each suite in Chromium with Playwright, at phone size, on a fixed clock in Eastern time. Screenshots go to the system temp folder (set `OUT` to change that).
+
+`.github/workflows/test-and-deploy.yml` runs the same suites on every push and pull request to `main`, with Playwright pinned to the version the tests were written against. Pages' source is "GitHub Actions", so nothing deploys while a suite fails.
