@@ -5,6 +5,9 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.16.1', date: 'Dec 2', items: [
+    'Cleaner colours. Every page now sits on the same neutral charcoal instead of a dark tint of its own colour. The page colour stays on buttons, bars, labels and the title stroke.',
+  ] },
   { v: '5.16', date: 'Dec 2', items: [
     'Matte instead of glossy. Cards, tiles and buttons are flat colour with a thin edge; no gloss, gradient edges, background lights or glow.',
     'The bold sizes stay: large titles and numbers, spaced-capital labels, taller Home tiles.',
