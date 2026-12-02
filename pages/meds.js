@@ -41,10 +41,12 @@ function medCard(med, rate) {
   return h('div', { class: 'mymed' },
     h('div', { class: 'mmh' }, h('span', { class: 'mmn', text: medName(med) }),
       h('button', { class: 'link', type: 'button', onclick: () => editMed(med) }, 'Edit')),
-    // not taken yet: the usual time and one button
-    !t && h('div', { class: 'frow' },
-      h('span', { class: 'mmt', text: med.time ? 'usually ' + hm12(med.time) : '' }),
-      h('button', { class: 'btn primary fixed tookit', type: 'button', onclick: take }, 'Took it')),
+    // not taken yet: the usual time beside the button, or the button across the card when there's no usual time
+    !t && (med.time
+      ? h('div', { class: 'frow' },
+          h('span', { class: 'mmt', text: 'usually ' + hm12(med.time) }),
+          h('button', { class: 'btn primary fixed tookit', type: 'button', onclick: take }, 'Took it'))
+      : h('button', { class: 'btn primary wide tookit', type: 'button', onclick: take }, 'Took it')),
     // taken: a bar from the time you took it to when it wears off, with the state at the end
     t && h('div', { class: 'dose' },
       st && h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
