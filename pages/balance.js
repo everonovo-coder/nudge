@@ -84,8 +84,7 @@ function balanceHero(st) {
     h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Balance' }),
       h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => formSheet('adjust', 'Adjust balance', adjustForm) }, 'Adjust balance')),
     h('p', { class: 'big' }, countNum(st.bal, 'money')),
-    !st.start && h('p', { class: 'small', text: 'Not set yet. Tap Adjust balance and type what your account shows.' }),
-    h('p', { class: 'cov ' + coverClass(st), text: st.spendable < 0 ? 'Spendable is below zero' : st.share == null ? 'No goals yet' : 'Spendable covers ' + Math.min(st.share, 999) + '% of all goals' }),
+    st.share != null || st.spendable < 0 ? h('p', { class: 'cov ' + coverClass(st), text: st.spendable < 0 ? 'Below zero' : Math.min(st.share, 999) + '% of goals' }) : null,
     h('div', { class: 'pills' },
       h('span', null, 'In ', h('b', { style: 'color:var(--accent)', text: '+' + money(st.tin) })),
       h('span', null, 'Out ', h('b', { class: 'out', text: '−' + money(st.tout).replace('−', '') })),
@@ -347,7 +346,7 @@ function trendBlock(st, hst) {
         'In ', h('b', { text: (cur.tin ? '+' : '') + money(cur.tin) }),
         ' · Out ', h('b', { text: (cur.tout ? '−' : '') + money(cur.tout) }),
         cur.end != null && [' · Spendable ', h('b', { text: money(cur.end) })])),
-    h('p', { class: 'small', text: picked ? 'Tap it again for the latest ' + what + '.' : 'Tap a ' + what + ' to see it.' }));
+    null);
 }
 
 /* ── By tag: where money went, or came from, in a period ─────── */
@@ -367,7 +366,7 @@ function tagsBlock(st) {
     seg([{ v: '30', l: '30 days' }, { v: '365', l: '12 months' }, { v: 'all', l: 'All' }], B.tagSpan, v => { B.tagSpan = v; render(); }, 'sm'),
     !es.length ? empty(out ? 'Nothing spent ' + span + '.' : 'Nothing earned ' + span + '.')
       : rows.length === 1 && rows[0].t === '' ? empty('No tags yet. Tap an entry to give it one, or pick one when you log money.')
-      : [h('p', { class: 'small', text: money(total) + (out ? ' spent ' : ' earned ') + span }),
+      : [h('p', { class: 'tagtot' }, h('b', { text: money(total) }), out ? ' spent' : ' earned'),
         h('div', { class: 'card' }, rows.map(r => h('div', { class: 'goal' },
           h('div', { class: 'gt' }, h('span', { class: 'gn', style: r.t ? null : 'color:var(--muted);font-weight:500', text: r.t || 'No tag' }),
             h('span', { class: 'gf' }, h('b', { text: money(r.v) }), ' · ' + pct(r.v))),
@@ -469,7 +468,6 @@ function editStream(s) {
         commit(); closeSheet();
         toast('Saved.', () => { moved.forEach(e => { e.stream = was.name; }); Object.assign(s, was); commit(); });
       } }, s ? 'Save' : 'Add stream'),
-      s && h('p', { class: 'small', text: 'Renaming moves its entries to the new name. Deleting it keeps its entries.' }),
       s && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
         const all = M().streams, i = all.indexOf(s); if (i < 0) return;
         all.splice(i, 1); commit(); closeSheet();

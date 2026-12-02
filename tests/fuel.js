@@ -47,7 +47,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   let t = await tot();
   ok('Caffeine today: 195 / 400 mg with a bar about half full', t.n === '195' && t.of === '/ 400 mg' && t.w === '48.8%' && !t.over && (await p.textContent('.daytot .k')) === 'Caffeine today', JSON.stringify(t));
   ok('Fuel warn colour is the red from the design note', g.warn === '#e5776a');
-  ok('no meds: Add my med is right in Right now, caffeine after', /^Right now\s+Add your med/.test(await card()) && await p.locator('.hud .addmed .btn.primary', { hasText: 'Add my med' }).count() === 1, await card());
+  ok('no meds: Add my med is right in Right now, caffeine after', /^Add my med/.test(await card()) && await p.locator('.hud .addmed .btn.primary', { hasText: 'Add my med' }).count() === 1, await card());
   let c = await chart();
   ok('one chart on the page, right after Right now', c && c.n === 1 && (await secs())[0] === 'Timeline', (await secs()).join(','));
   ok('chart says what the mg is', c.labels.some(l => / mg caffeine$/.test(l)));
@@ -70,7 +70,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
     commit();
   });
   await p.waitForTimeout(200);
-  ok('meds lead Right now: name, state, meter, refill', /^Right now\s+Concerta 18 mg/.test(await card()) && (await p.textContent('.hud .mymed .mmt')) === 'Taken 8:00 am · active to ~6:00 pm' && await p.locator('.hud .mymed .bar').count() === 1 && (await p.textContent('.hud .mymed .mmr')).startsWith('3 days left'), await card());
+  ok('meds lead Right now: name, state, meter, refill', /^Concerta 18 mg/.test(await card()) && (await p.textContent('.hud .mymed .mmat')) === '8:00 am' && (await p.textContent('.hud .mymed .mmt')) === 'active to ~6:00 pm' && await p.locator('.hud .mymed .dose .bar').count() === 1 && (await p.textContent('.hud .mymed .refill .mmr')) === '3 days', await card());
   ok('caffeine comes after the meds', await p.evaluate(() => { const m = document.querySelector('.hud .mymeds'), n = document.querySelector('.hud .nowrow'); return !!(m.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   ok('no separate My meds section once a med is set', !(await secs()).includes('My meds'));
   ok('chart has the med lane', (await chart()).labels.some(l => l.startsWith('Concerta 8:00 am')));

@@ -33,7 +33,7 @@ const MONEY = {
   // By tag
   ok('By tag sits after Over time, open', (await p.locator('section.blk > .sec .sl').allTextContents()).slice(0, 4).join() === 'Goals,Over time,By tag,Revenue streams' && (await sec('By tag').locator('.goal').count()) > 0);
   ok('spent in 30 days, biggest first, capitals don’t split a tag, untagged last', (await rows()) === 'Bills$60 · 43% | Food$50 · 36% | No tag$30 · 21%', await rows());
-  ok('total line', (await sec('By tag').locator('p.small').textContent()) === '$140 spent in the last 30 days');
+  ok('total as a big number', (await sec('By tag').locator('.tagtot').textContent()) === '$140 spent');
   await sec('By tag').locator('.seg button', { hasText: '12 months' }).click(); await p.waitForTimeout(150);
   ok('12 months reaches back further', (await rows()) === 'Bills$560 · 88% | Food$50 · 8% | No tag$30 · 5%', await rows());
   await sec('By tag').locator('.seg button', { hasText: 'Earned' }).click(); await p.waitForTimeout(150);

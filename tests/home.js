@@ -11,9 +11,9 @@ const sheetGone = async p => { await p.waitForTimeout(300); return p.evaluate(()
   await p.clock.setFixedTime(new Date('2026-11-30T19:30:00-05:00'));
   await p.goto('http://127.0.0.1:8123/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(300);
   const tiles = async () => (await p.locator('.ptile .pts').allTextContents()).join(' | ');
-  ok('tiles show status when empty', (await tiles()) === 'Set your balance | Nothing active | Last night not logged | What’s the task?', await tiles());
+  ok('tiles show status when empty', (await tiles()) === '– Set your balance | 0 mg caffeine now | – Not logged | Step 1', await tiles());
   await p.evaluate(() => { const H = 3600e3, now = Date.now(); S.money.start = { amount: 500, setAt: now - H }; S.fuel.entries.push({ id: 'c', type: 'medication', item: 'Concerta (methylphenidate)', dose: 18, at: now - 2 * H }); S.rests.push({ start: now - 20 * H, end: now - 12 * H }); S.notes.stuckStep = 2; save(); render(); });
-  ok('tiles show live status', /\$500 to spend \| Concerta active to ~.* \| Slept 8h \| What kind of thought is it\?/.test(await tiles()), await tiles());
+  ok('tiles show live status', /^\$500 to spend \| \d+:\d\d [ap]m Concerta wears off \| 8h last night \| Step \d$/.test(await tiles()), await tiles());
   ok('date and time under the title', (await p.textContent('.hdate')).includes('Monday, Nov 30') && (await p.textContent('.hdate')).includes('7:30 pm'));
 
   // Coming up with dates

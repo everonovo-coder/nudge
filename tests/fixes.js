@@ -42,7 +42,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
     { start: ET('2026-11-30T03:40'), end: ET('2026-11-30T08:10') },   // ...and slept again: 3h 30m + 4h 30m
     { start: ET('2026-11-29T19:00'), end: ET('2026-11-29T21:00') },   // Sunday evening rest, 2h
   ] });
-  ok('Home tile: last night, not the afternoon rest', (await p.textContent('.ptile.t-health .pts')) === 'Slept 8h', await p.textContent('.ptile.t-health .pts'));
+  ok('Home tile: last night, not the afternoon rest', (await p.textContent('.ptile.t-health .pts')) === '8h last night', await p.textContent('.ptile.t-health .pts'));
   await p.evaluate(() => go('health')); await p.waitForTimeout(800);
   ok('Health hero: last night is 8h, In range', (await p.textContent('.hud')).includes('In range') && (await p.locator('.hud .tfix').allTextContents()).join(' ') === '11:00 pm 7:00 am', await p.textContent('.hud'));
   const filed = await p.evaluate(() => nights(3).map(n => n.k + ' ' + dur(n.ms)).join(', '));

@@ -23,6 +23,11 @@ function refillOf(med) {
   const left = Math.round((fromKey(runOut) - fromKey(today())) / 864e5);
   return { runOut, left, soon: left <= CONFIG.refillWarnDays };
 }
+function refillShort(r) {
+  if (r.left < 0) return 'ran out';
+  if (r.left === 0) return 'out today';
+  return r.left === 1 ? '1 day' : r.left + ' days';
+}
 function refillText(r) {
   if (r.left < 0) return 'Ran out ' + dayLabel(r.runOut);
   if (r.left === 0) return 'Runs out today';
@@ -36,14 +41,22 @@ function medCard(med, rate) {
   return h('div', { class: 'mymed' },
     h('div', { class: 'mmh' }, h('span', { class: 'mmn', text: medName(med) }),
       h('button', { class: 'link', type: 'button', onclick: () => editMed(med) }, 'Edit')),
-    h('div', { class: 'frow' },
-      h('span', { class: 'mmt' + (t ? ' ok' : '') + (st && st.soon ? ' soon' : ''), text: t ? 'Taken ' + time12(t.at) + (st ? ' · ' + st.text : '') : 'Not logged today' + (med.time ? ' · usually ' + hm12(med.time) : '') }),
-      t ? h('button', { class: 'link fixed', type: 'button', onclick: take }, '+ Another dose')
-        : h('button', { class: 'btn primary fixed tookit', type: 'button', onclick: take }, 'Took it')),
-    // how far through today's dose, from typical timing
-    st && h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
-    r && h('div', { class: 'frow' },
-      h('span', { class: 'mmr' + (r.soon ? ' warn' : ''), text: refillText(r) }),
+    // not taken yet: the usual time and one button
+    !t && h('div', { class: 'frow' },
+      h('span', { class: 'mmt', text: med.time ? 'usually ' + hm12(med.time) : '' }),
+      h('button', { class: 'btn primary fixed tookit', type: 'button', onclick: take }, 'Took it')),
+    // taken: a bar from the time you took it to when it wears off, with the state at the end
+    t && h('div', { class: 'dose' },
+      st && h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct.toFixed(1) + '%;background:' + COL.med })),
+      h('div', { class: 'ends' },
+        h('span', { class: 'mmat', text: time12(t.at) }),
+        h('span', { class: 'mmt ok' + (st && st.soon ? ' soon' : ''), text: st ? st.text : '' })),
+      h('button', { class: 'link more', type: 'button', onclick: take }, '+ Another dose')),
+    // refill: days left as a bar
+    r && h('div', { class: 'refill' + (r.soon ? ' warn' : '') },
+      h('span', { class: 'k', text: 'Refill' }),
+      h('div', { class: 'bar' }, h('i', { style: 'width:' + (clamp(r.left / Math.max(Number(med.supply) || 1, 1), 0, 1) * 100).toFixed(1) + '%' })),
+      h('span', { class: 'mmr' + (r.soon ? ' warn' : ''), text: refillShort(r) }),
       h('button', { class: 'link acc fixed', type: 'button', onclick: () => pickedUp(med) }, 'Picked up')),
     t && rate === t && rateRow(t));
 }
@@ -85,7 +98,6 @@ function editMed(med) {
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn', type: 'button', onclick: () => { const m = keep(); if (!m) return; if (!m.time) { toast('Set the usual time first.'); return; } commit(); doseReminder(m); } }, 'Daily dose'),
         h('button', { class: 'btn', type: 'button', onclick: () => { const m = keep(); if (!m) return; if (!refillOf(m)) { toast('Set how many days each fill lasts first.'); return; } commit(); refillReminder(m); } }, 'Refill')),
-      h('p', { class: 'small', text: 'Your calendar does the reminding, so it works with Nudge closed.' }),
       med && myMeds().includes(med) && h('button', { class: 'btn ghost wide', type: 'button', onclick: () => {
         const all = myMeds(), i = all.indexOf(med); all.splice(i, 1); commit(); closeSheet();
         toast('Deleted. Your logs stay.', () => { all.splice(i, 0, med); commit(); });
@@ -118,7 +130,7 @@ function rateRow(e, named) {
     h('span', { class: 'k', text: named ? 'How did ' + shortName(e.item) + ' work today?' : 'How did it work today?' }),
     seg(RATINGS, e.rating || null, v => { e.rating = v; commit(); }, 'sm'),
     e.rating && [
-      h('span', { class: 'k', text: 'Anything you noticed? Tap any.' }),
+      h('span', { class: 'k', text: 'Noticed' }),
       h('div', { class: 'chips' }, EFFECTS.map(x => chip(x, () => {
         e.effects = fx.includes(x) ? fx.filter(y => y !== x) : fx.concat(x); commit();
       }, { cls: fx.includes(x) ? 'acc' : null, aria: (fx.includes(x) ? 'Unmark ' : 'Mark ') + x })))],
@@ -152,24 +164,19 @@ function fuelTileState(now = Date.now()) {
   if (late) return { kind: 'late', late };
   return { kind: 'caffeine' };
 }
+// The Fuel tile on Home: [big value, a few words].
 function fuelTile(now = Date.now()) {
   const t = fuelTileState(now), due = t.due;
-  if (due) return 'Refill ' + shortName(due.m.item) + ': ' + (due.r.left > 0 ? due.r.left + (due.r.left === 1 ? ' day' : ' days') + ' left' : 'out');
+  if (due) return [due.r.left > 0 ? due.r.left + (due.r.left === 1 ? ' day' : ' days') : 'Out', shortName(due.m.item) + ' refill'];
   const a = t.a;
   if (a) {
     const n = shortName(a.e.item), on = a.e.at + (a.info.onset != null ? a.info.onset : 1) * 36e5;
-    if (now < on) return n + ' kicks in ~' + time12(on);
-    if (now < a.until - 3600e3) return n + ' active to ~' + time12(a.until);
-    if (now < a.until) return n + ' wears off ~' + time12(a.until);
-    return n + ' wearing off';
+    if (now < on) return [time12(on), n + ' kicks in'];
+    if (now < a.until) return [time12(a.until), n + ' wears off'];
+    return ['Fading', n];
   }
-  if (t.late) return shortName(t.late.item) + ' not logged today';
-  const mg = cafAt(now);
-  if (mg >= 1) {
-    const bed = bedTs(now), left = now < bed ? cafAt(bed) : 0;
-    return Math.round(mg) + ' mg caffeine now' + (left >= 15 ? ' · ~' + Math.round(left) + ' at bed' : '');
-  }
-  return 'Nothing active';
+  if (t.late) return ['Not taken', shortName(t.late.item)];
+  return [Math.round(cafAt(now)) + ' mg', 'caffeine now'];
 }
 
 /* ── Med guide ───────────────────────────────────────────── */

@@ -29,7 +29,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await p.evaluate(() => render());
   ok('the minutes count up', (await p.textContent('.movecard.on .big')).replace(/\s/g, '') === '23min', await p.textContent('.movecard.on .big'));
   await p.goBack(); await p.waitForTimeout(200);
-  ok('Home tile says Moving', (await p.locator('.ptile.t-health .pts').textContent()) === 'Moving · 23m');
+  ok('Home tile says Moving', (await p.locator('.ptile.t-health .pts').textContent()) === '23m moving');
   await p.click('.ptile.t-health'); await p.waitForTimeout(200);
   await p.click('.movecard .btn:has-text("Done")'); await p.waitForTimeout(150);
   let m = await moves();

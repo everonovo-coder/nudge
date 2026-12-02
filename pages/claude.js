@@ -61,7 +61,6 @@ function openClaude() {
     const text = nudgeUpdate(), url = S.notes.projectUrl || '';
     const f = field({ 'data-keep': 'proj-url', type: 'text', inputmode: 'url', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://claude.ai/…', 'aria-label': 'Project link' });
     return h('div', { class: 'form' },
-      h('p', { class: 'small', text: 'A short update for your ADHD project: the must, your lists, sleep, meds and caffeine. Money stays out. Paste it into the project’s chat.' }),
       // A real link, so opening the project is never blocked; the copy starts on the same tap.
       url && h('a', { class: 'btn primary wide', href: url, target: '_blank', rel: 'noopener', onclick: () => copyText(text, 'Copied. Paste it in the project.') }, 'Copy and open my project'),
       h('div', { class: 'row-btns' },
@@ -69,7 +68,6 @@ function openClaude() {
         navigator.share && h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ text, title: 'Nudge update' }).catch(() => {}) }, 'Share…')),
       h('div', { class: 'sumtext', text }),
       sec('c-link', url ? 'Project link · saved' : 'Project link', () => h('div', { class: 'form' },
-        h('p', { class: 'small', text: 'Paste your project’s link once, and the top button copies the update and opens the project in one tap. Saved on this phone only.' }),
         f, h('div', { class: 'row-btns' },
           h('button', { class: 'btn', type: 'button', onclick: () => {
             const v = f.value.trim();

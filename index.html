@@ -371,7 +371,10 @@ textarea.field{resize:vertical;line-height:1.4}
 .ptile .pth{display:flex;align-items:center;gap:8px}
 .ptile .pth svg{width:20px;height:20px;flex:0 0 auto;color:var(--pc)}
 .ptile .pth b{margin-left:auto}
-.ptile .pts{font:400 14px/1.3 var(--sans);color:var(--fg2);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.ptile .pts{display:flex;flex-direction:column;font:400 13px/1.3 var(--sans);color:var(--fg2)}
+.ptile .pts .tv{font:600 23px/1.15 var(--sans);color:var(--fg);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.ptile .pts .tv.long{font-size:18px;line-height:26px}
+.ptile .pts .tv,.ptile .pts .tsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The small picture on each Home tile */
 .tviz{position:relative;display:block;flex:0 0 auto;height:6px;margin-top:auto;border-radius:3px;background:color-mix(in srgb,var(--pc) 20%,transparent)}
 .tviz i{position:absolute;z-index:1;left:0;top:0;bottom:0;border-radius:3px;background:var(--pc)}
@@ -455,6 +458,21 @@ textarea.field{resize:vertical;line-height:1.4}
 .addmed .row-btns{align-items:center}
 .mymed .rate{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--line2)}
 .mymed .rate .row-btns{align-items:center}
+.tagtot{margin:0;font-size:15px;color:var(--fg2)}
+.tagtot b{font:600 24px var(--sans);color:var(--fg);font-variant-numeric:tabular-nums}
+.mymed .dose{display:flex;flex-direction:column;gap:5px}
+.mymed .dose .bar{height:10px;border-radius:5px}
+.mymed .ends{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px}
+.mymed .ends .mmat{color:var(--muted);font-variant-numeric:tabular-nums}
+.mymed .ends .mmt{flex:0 1 auto;text-align:right;font-size:14px}
+.mymed .link.more{align-self:flex-start;min-height:36px;padding:0;font-size:14px}
+.mymed .refill{display:flex;align-items:center;gap:12px}
+.mymed .refill .k{flex:0 0 auto;font-size:14px;color:var(--muted)}
+.mymed .refill .bar{flex:1 1 auto;height:6px}
+.mymed .refill .bar i{background:var(--fg2)}
+.mymed .refill.warn .bar i{background:var(--warn)}
+.mymed .refill .mmr{flex:0 0 auto;font-size:14px;font-variant-numeric:tabular-nums}
+.mymed .refill .link{min-height:36px;padding:0}
 
 /* ── Health: last night ─────────────────────────────────────── */
 .tag.ok{background:var(--accent-soft);color:var(--fg)}

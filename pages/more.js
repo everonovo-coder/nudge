@@ -28,17 +28,14 @@ PAGES.backup = {
         ? h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', type: 'button', onclick: install }, 'Add to home screen'))
         : h('p', { text: 'Firefox or Chrome: open the menu ⋮ and pick the Home screen option. Samsung Internet: menu ≡ → Add page to → Home screen.' }), { fold: false }),
       sec('m-claude', 'Your ADHD project', () => h('div', { class: 'blk' },
-        h('p', { class: 'small', text: 'Send to Claude copies a short update (no money) to paste into your project. The project sends musts, items and meds back as add links: open one, or paste it below.' }),
         h('button', { class: 'btn wide', type: 'button', onclick: openClaude }, 'Send to Claude')), { open: true }),
       sec('m-add', 'Add from a link', () => {
         const f = field({ 'data-keep': 'add-code', placeholder: 'Paste a Nudge add link', 'aria-label': 'Nudge add link' });
         return h('div', { class: 'form' },
-          h('p', { class: 'small', text: 'A link ending in #add= adds things here without replacing anything. Opening the link does the same.' }),
           f, h('button', { class: 'btn', type: 'button', onclick: () => { const p = decodeAdd(f.value); f.value = ''; offerAdd(p); } }, 'Check it'));
       }),
       sec('m-edit', 'Change the app', () => h('div', { class: 'blk' },
-        h('p', { text: 'The settings are in settings.js: name, level curve, drinks, sleep goal, tax, game platforms and more. Each page has its own file in pages/. Edit them on github.com with the pencil icon; your phone picks up the change the next time you open Nudge online.' }),
-        h('p', { class: 'small', text: 'Your entries are never in those files, so editing them can’t touch your data.' }))),
+        h('p', { text: 'Settings: settings.js. Pages: pages/. Edit on github.com.' }))),
       sec('m-storage', 'Storage', () => h('div', { class: 'blk' },
         h('p', { class: 'small', id: 'persist', text: 'Checking…' }),
         h('div', { class: 'row-btns' }, h('button', { class: 'btn danger', type: 'button', onclick: eraseAll }, 'Erase all data')))),
