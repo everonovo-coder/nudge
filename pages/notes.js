@@ -5,6 +5,9 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.14.1', date: 'Dec 1', items: [
+    'Fuel: with no usual time set for a med, Took it goes across the card instead of leaving a gap beside it.',
+  ] },
   { v: '5.14', date: 'Dec 1', items: [
     'Fewer words. Each Home tile leads with one big number: money to spend, when your med wears off or days to a refill, last night’s sleep, your Stuck step.',
     'Your med card is a bar from when you took it to when it wears off, and the refill is a bar of days left.',

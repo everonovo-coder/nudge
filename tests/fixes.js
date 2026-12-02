@@ -82,6 +82,14 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   ok('Opens and Closes each have their own line, wide enough for am/pm', w.length === 2 && w.every(x => x >= 170), JSON.stringify(w));
   ok('labels say Opens and Closes', (await p.locator('.frow.hours .lbl').allTextContents()).join() === 'Opens,Closes');
 
+  /* Fuel: a med with no usual time gets Took it across the card, with no empty space beside it */
+  await start('2026-12-01T19:30:00', { fuel: { entries: [], usuals: [], meds: [{ id: 'm1', item: 'Concerta (methylphenidate)', dose: 18 }] } });
+  await p.evaluate(() => go('fuel')); await p.waitForTimeout(250);
+  const tw = await p.evaluate(() => { const b = document.querySelector('.mymed .tookit').getBoundingClientRect(), c = document.querySelector('.mymed').getBoundingClientRect(); return Math.round(b.width) + '/' + Math.round(c.width); });
+  ok('no usual time: Took it spans the card', tw.split('/')[0] === tw.split('/')[1] && await p.locator('.mymed .mmt').count() === 0, tw);
+  await p.evaluate(() => { myMeds()[0].time = '08:00'; save(); render(); }); await p.waitForTimeout(150);
+  ok('with a usual time, it sits beside the button', (await p.textContent('.mymed .frow .mmt')) === 'usually 8:00 am' && await p.locator('.mymed .frow .tookit').count() === 1);
+
   console.log(R.join('\n'));
   console.log('errors: ' + (errs.length ? errs.join(' | ') : 'none'));
   await b.close();
