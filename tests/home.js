@@ -19,8 +19,10 @@ const sheetGone = async p => { await p.waitForTimeout(300); return p.evaluate(()
   await p.evaluate(() => { S.money.start = { amount: 123456.78, setAt: Date.now() }; save(); render(); }); await p.waitForTimeout(150);
   ok('a six-digit balance still fits its tile', await p.evaluate(() => { const v = document.querySelector('.t-balance .tv'); return v.classList.contains('xl') && v.scrollWidth <= v.clientWidth; }));
   await p.evaluate(() => { S.money.start = { amount: 500, setAt: Date.now() - 3600e3 }; save(); render(); }); await p.waitForTimeout(150);
-  ok('glow only on the hero card and the main button: bars, curve and title stroke are flat', await p.evaluate(() => getComputedStyle(document.querySelector('.tviz i')).boxShadow === 'none' && getComputedStyle(document.querySelector('.xpbar i')).boxShadow === 'none' && getComputedStyle(document.querySelector('.hud')).boxShadow.includes('-36px') && getComputedStyle(document.querySelector('.hud')).boxShadow.includes('60px')));
-  ok('cards and tiles have a gradient edge', await p.evaluate(() => ['.hud', '.ptile'].every(q => { const cs = getComputedStyle(document.querySelector(q)); return cs.borderTopColor === 'rgba(0, 0, 0, 0)' && cs.backgroundImage.split('gradient').length > 3; })));
+  ok('matte: no glow, gloss or gradient edges on cards, tiles, buttons or bars', await p.evaluate(() => {
+    const cs = q => getComputedStyle(document.querySelector(q));
+    return ['.hud', '.ptile', '.btn.primary', '.xpbar i', '.tviz i'].every(q => cs(q).boxShadow === 'none') && cs('.btn.primary').backgroundImage === 'none' && cs('.ptile').borderTopColor !== 'rgba(0, 0, 0, 0)' && cs('.hud').borderTopColor !== 'rgba(0, 0, 0, 0)' && cs('.ttl').backgroundImage === 'none';
+  }));
   ok('date and time under the title', (await p.textContent('.hdate')).includes('Monday, Nov 30') && (await p.textContent('.hdate')).includes('7:30 pm'));
 
   // Coming up with dates
