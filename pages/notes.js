@@ -5,6 +5,9 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.15.1', date: 'Dec 2', items: [
+    'Less glow. Only the top card and the main button glow now, and more softly. Bars, Fuel’s curve and gauge, and the title stroke are flat.',
+  ] },
   { v: '5.15', date: 'Dec 1', items: [
     'A new finish on the same layout and colours. Card edges catch the light in each page’s colour, and two soft lights sit behind each page.',
     'Big numbers are larger and finer, page titles are larger, and small labels are spaced capitals.',

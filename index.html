@@ -566,9 +566,9 @@ textarea.field{resize:vertical;line-height:1.4}
 .seg button{min-height:46px;border-radius:13px}
 .seg button.on{border-color:transparent;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 82%,#fff),var(--accent) 60%);box-shadow:0 1px 0 rgba(255,255,255,.4) inset}
 .field{border-color:var(--hair2);background:rgba(0,0,0,.22)}
-/* bars: thinner, rounded, a soft glow on the fill */
+/* bars: thinner and rounded */
 .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.07)}
-.bar i{border-radius:3px;box-shadow:0 0 12px -2px var(--accent)}
+.bar i{border-radius:3px}
 .mymed .dose .bar{height:8px;border-radius:4px}
 .xpbar{height:4px;border-radius:2px;background:rgba(255,255,255,.07)}
 /* Home header and tiles */
@@ -581,7 +581,7 @@ textarea.field{resize:vertical;line-height:1.4}
 .ptile .pts .tv.long{font-size:19px}
 .ptile .pts .tsub{font-size:12.5px;color:var(--muted);letter-spacing:.01em}
 .tviz,.tdots i{height:4px;border-radius:2px}
-.tviz i{border-radius:2px;box-shadow:0 0 10px -2px var(--pc)}
+.tviz i{border-radius:2px}
 .ck span{width:24px;height:24px;border-width:1.5px;border-color:rgba(255,255,255,.22)}
 .item .txt{font-size:16.5px}
 /* sheets */
@@ -592,7 +592,7 @@ textarea.field{resize:vertical;line-height:1.4}
 .sec .sr{flex:0 1 auto}
 /* tiles keep their colour */
 .ptile{border-color:color-mix(in srgb,var(--pc) 30%,var(--hair));background:radial-gradient(130% 100% at 0 0,color-mix(in srgb,var(--pc) 20%,transparent),transparent 64%),linear-gradient(180deg,var(--sheen),transparent 50%),var(--raise)}
-/* ── Finish (V5.15), bolder layer: light-catching edges, big numbers, glow ── */
+/* ── Finish (V5.15), bolder layer: light-catching edges, big numbers; glow only on the hero card and main button ── */
 :root{--edge:rgba(255,255,255,.2);--edge2:rgba(255,255,255,.04)}
 /* atmosphere: two soft lights that stay put while you scroll, plus grain */
 body{background:
@@ -603,7 +603,7 @@ body{background:
 .ttl{font:600 40px/1.04 var(--sans);letter-spacing:-.04em;background:linear-gradient(180deg,#fff 30%,color-mix(in srgb,var(--fg) 55%,var(--accent)));-webkit-background-clip:text;background-clip:text;color:transparent}
 .brandline .ttl{font-size:34px}
 .dt{margin-top:4px;font:600 12px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.phead .pt::after{margin-top:14px;width:56px;height:3px;border-radius:2px;box-shadow:0 0 12px var(--accent)}
+.phead .pt::after{margin-top:14px;width:56px;height:3px;border-radius:2px}
 .sec .sl{font-size:20px;letter-spacing:-.02em}
 /* glass edges: bright where the light hits, fading round the card */
 .hud,.card{border:1px solid transparent;background:
@@ -616,7 +616,7 @@ body{background:
   linear-gradient(180deg,var(--sheen),transparent 46%) padding-box,
   linear-gradient(var(--raise),var(--raise)) padding-box,
   linear-gradient(158deg,color-mix(in srgb,var(--accent) 75%,#fff),color-mix(in srgb,var(--accent) 22%,transparent) 32%,var(--edge2) 66%,color-mix(in srgb,var(--accent) 40%,transparent)) border-box;
-  box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 34px 70px -36px color-mix(in srgb,var(--accent) 85%,transparent),0 24px 48px -30px #000}
+  box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 30px 60px -36px color-mix(in srgb,var(--accent) 45%,transparent),0 24px 48px -30px #000}
 /* numbers: big and fine */
 .big,.hcell .v.big{font:500 54px/1 var(--sans);letter-spacing:-.045em}
 .big small{font-size:22px;letter-spacing:-.01em}
@@ -626,13 +626,12 @@ body{background:
 .must .task{font-size:23px;font-weight:500;color:var(--fg2)}
 .must .mh .k,.daytot .k,.mymed .refill .k,.hud>.qhead .k,.listsec>.qhead .k{color:color-mix(in srgb,var(--accent) 55%,var(--muted))}
 /* buttons: glossy, with a coloured light under the main one */
-.btn.primary{min-height:54px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 70%,#fff),var(--accent) 55%,color-mix(in srgb,var(--accent) 85%,#000));box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -2px 0 rgba(0,0,0,.14) inset,0 16px 32px -14px var(--accent)}
-/* bars: fill brightens toward its end and glows */
+.btn.primary{min-height:54px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 70%,#fff),var(--accent) 55%,color-mix(in srgb,var(--accent) 85%,#000));box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -2px 0 rgba(0,0,0,.14) inset,0 10px 22px -14px color-mix(in srgb,var(--accent) 70%,transparent)}
+/* bars: the fill brightens toward its end */
 .bar i{background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.28))}
-.bar i,.tviz i{box-shadow:0 0 14px -1px var(--accent)}
-.tviz i{box-shadow:0 0 12px 0 color-mix(in srgb,var(--pc) 70%,transparent);background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.3))}
+.tviz i{background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.3))}
 .xpbar{height:5px}
-.xpbar i{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#fff));box-shadow:0 0 14px var(--accent)}
+.xpbar i{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#fff));box-shadow:none}
 /* Home tiles: glass edge in their colour, big value */
 .ptile{min-height:150px;border:1px solid transparent;background:
   radial-gradient(130% 100% at 0 0,color-mix(in srgb,var(--pc) 28%,transparent),transparent 64%) padding-box,
@@ -643,13 +642,9 @@ body{background:
 .ptile .pts .tv{font:500 32px/1.05 var(--sans);letter-spacing:-.045em;margin-top:10px}
 .ptile .pts .tv.long{font-size:22px}
 .ptile .pts .tsub{margin-top:2px}
-/* Fuel chart: the curve glows */
-.chart .past{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 80%,transparent))}
-.gauge .draw{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 70%,transparent))}
 /* the med dose bar is the hero line on Fuel */
 .mymed .mmn{font-size:20px;letter-spacing:-.01em}
 .mymed .dose .bar{height:10px;border-radius:5px}
-.mymed .dose .bar i{box-shadow:0 0 14px -2px rgba(70,145,255,.85)}
 .big{max-width:100%;overflow-wrap:anywhere}
 @media (max-width:380px){.brandline .ttl{font-size:29px}.brandline .ver{font-size:12px}}
 .ptile .pts .tv.long.xl{font-size:18px;line-height:24px}
@@ -660,18 +655,18 @@ body{background:
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.15"></script>
-<script src="core.js?v=5.15"></script>
-<script src="pages/home.js?v=5.15"></script>
-<script src="pages/stuck.js?v=5.15"></script>
-<script src="pages/rest.js?v=5.15"></script>
-<script src="pages/fuel.js?v=5.15"></script>
-<script src="pages/meds.js?v=5.15"></script>
-<script src="pages/health.js?v=5.15"></script>
-<script src="pages/balance.js?v=5.15"></script>
-<script src="pages/more.js?v=5.15"></script>
-<script src="pages/notes.js?v=5.15"></script>
-<script src="pages/claude.js?v=5.15"></script>
+<script src="settings.js?v=5.15.1"></script>
+<script src="core.js?v=5.15.1"></script>
+<script src="pages/home.js?v=5.15.1"></script>
+<script src="pages/stuck.js?v=5.15.1"></script>
+<script src="pages/rest.js?v=5.15.1"></script>
+<script src="pages/fuel.js?v=5.15.1"></script>
+<script src="pages/meds.js?v=5.15.1"></script>
+<script src="pages/health.js?v=5.15.1"></script>
+<script src="pages/balance.js?v=5.15.1"></script>
+<script src="pages/more.js?v=5.15.1"></script>
+<script src="pages/notes.js?v=5.15.1"></script>
+<script src="pages/claude.js?v=5.15.1"></script>
 <script>boot();</script>
 </body>
 </html>
