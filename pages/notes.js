@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.17', date: 'Dec 2', items: [
+    'Balance has a credit card. Set your limit, statement day and due day, then log purchases and refunds on it.',
+    'The card shows what you owe, what’s left of your limit, and what’s due from the last statement and by when.',
+    'Pay takes the money out of your balance in the same tap, and shows on both. Changing or deleting it on one changes the other.',
+  ] },
   { v: '5.16.1', date: 'Dec 2', items: [
     'Cleaner colours. Every page now sits on the same neutral charcoal instead of a dark tint of its own colour. The page colour stays on buttons, bars, labels and the title stroke.',
   ] },

@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.16.1';
+const VERSION = '5.17';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -27,7 +27,7 @@ function fresh() {
     rests: [],        // { start, end, manual }
     fuel: { entries: [], usuals: [], meds: [] },   // meds: { id, item, dose, time, supply, pickup }
     health: { entries: [], moving: null },   // moving: { since, reset? } while a move is timing
-    money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true },
+    money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true, card: null },   // card: see pages/card.js
     notes: { pattern: '' },
     lastBackup: null,
     seenVersion: VERSION, // the version whose "Updated to" line was shown (see pages/notes.js)

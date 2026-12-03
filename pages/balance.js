@@ -65,10 +65,12 @@ PAGES.balance = {
     return [
       pageHead('Balance', CONFIG.currency),
       balanceHero(st),
+      cardHero(st),
       sec('b-goals', 'Goals', () => goalsBlock(st), { fold: false }),
       sec('b-trend', 'Over time', () => trendBlock(st, hst), { open: true, right: hst ? 'by ' + (hst.monthly ? 'month' : 'week') : '' }),
       sec('b-tags', 'By tag', () => tagsBlock(st), { open: true }),
       sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly / 12)) + '/mo' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
+      CARD() && sec('b-card', 'Card activity', cardBlock, { right: CARD().entries.length ? CARD().entries.length + (CARD().entries.length === 1 ? ' entry' : ' entries') : '' }),
       sec('b-entries', 'Entries', () => entriesBlock(st), { right: es ? es + (es === 1 ? ' entry' : ' entries') : '' }),
       h('button', { class: 'sec', type: 'button', onclick: () => go('shelf') },
         h('span', { class: 'sl', text: 'Game shelf' }), h('span', { class: 'ln' }), h('span', { class: 'sr', text: 'sale ' + (M().shelfPaused ? 'paused' : 'on') }), h('span', { class: 'pm go', 'aria-hidden': 'true' })),
@@ -482,7 +484,7 @@ function editEntry(e) {
   formSheet('entry', 'Edit entry', () => entryForm(e));
 }
 function entryForm(e) {
-  const U = UI.ent, sale = e.id.startsWith('g:'), move = e.dir === 'save' || e.dir === 'unsave';
+  const U = UI.ent, sale = e.id.startsWith('g:'), move = e.dir === 'save' || e.dir === 'unsave', paid = !!e.card;
   const game = sale ? M().games.find(g => g.id === e.id.slice(2)) : null;
   const amt = field({ 'data-keep': 'e-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: e.amount, placeholder: '$', 'aria-label': 'Amount' });
   const date = field({ 'data-keep': 'e-date', type: 'date', value: e.date || todayCal(), 'aria-label': 'Date' });
@@ -508,18 +510,20 @@ function entryForm(e) {
     const isNew = U.dir === 'in' && stream.value === '__new', name = isNew ? newName.value.trim() : stream.value;
     if (isNew && !name) { newName.focus(); return; }
     Object.assign(e, { amount: v, date: day, note: note.value.trim() });
-    if (!move) {
+    if (!move && !paid) {
       e.dir = U.dir; e.stream = U.dir === 'in' ? name : '';
       if (tag) e.tag = tag; else delete e.tag;
     }
     if (moneyState().savings < 0) { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, was); toast('That would take savings below zero.'); return; }
     if (isNew && name && !M().streams.some(x => x.name === name)) M().streams.push({ id: uid(), name, expected: null, note: '' });
+    const unlink = paid ? cardLinkFromBalance(e) : null;
     commit(); closeSheet();
-    toast('Entry saved.', () => { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, was); commit(); });
+    toast('Entry saved.', () => { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, was); if (unlink) unlink(); commit(); });
   };
   return h('div', { class: 'form' },
-    !sale && !move && seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], U.dir, v => { U.dir = v; renderSheet(); }),
+    !sale && !move && !paid && seg([{ v: 'in', l: 'In' }, { v: 'out', l: 'Out' }], U.dir, v => { U.dir = v; renderSheet(); }),
     move && h('p', { class: 'small', text: e.dir === 'save' ? 'Moved to savings' : 'Taken out of savings' }),
+    paid && h('p', { class: 'small', text: 'Paid to your credit card. A change here changes it there too.' }),
     sale && h('p', { class: 'small', text: 'Sold on the Game shelf: ' + (game ? game.title : '') }),
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Amount' }), amt),
     !sale && !move && U.dir === 'in' && [h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Stream' }), stream), newName],
@@ -535,8 +539,10 @@ function removeEntry(e) {
     return;
   }
   const all = M().entries, n = all.indexOf(e); if (n < 0) return;
-  all.splice(n, 1); commit();
-  toast('Deleted.', () => { all.splice(n, 0, e); commit(); });
+  all.splice(n, 1);
+  const unlink = e.card ? cardLinkFromBalance(e, true) : null;
+  commit();
+  toast(unlink ? 'Deleted, from the card too.' : 'Deleted.', () => { all.splice(n, 0, e); if (unlink) unlink(); commit(); });
 }
 
 // Newest first, 60 at a time. Tap an entry to change it or delete it.
