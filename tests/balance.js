@@ -111,6 +111,8 @@ const WEEKS = {
   await p.context().close();
   p = await open({ entries: [E('2026-11-24', 'in', 75)] });
   ok('old data with only entries still draws', (await sec(p).locator('svg.chart').count()) === 2 && (await readout(p)).includes('Spendable $75'), await readout(p));
+  const few = await p.evaluate(() => moneyHistory(moneyState()).buckets.map(b => b.from));
+  ok('little history: three weeks, not six mostly empty ones', few.join() === '2026-11-16,2026-11-23,2026-11-30', few.join());
   await p.context().close();
 
   console.log(R.join('\n'));

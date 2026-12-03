@@ -5,6 +5,12 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.18.2', date: 'Dec 3', items: [
+    'Balance: the credit card is plainer and its number smaller, so it reads as separate from your balance.',
+    'Card activity sits right under the card instead of near the bottom.',
+    'Over time starts at your first week with anything in it (three weeks at least), instead of always six, so a short history isn’t squeezed to one side.',
+    'Under the charts, each label stays on the same line as its number, and what you owe on the card has its own line.',
+  ] },
   { v: '5.18.1', date: 'Dec 3', items: [
     'Balance, Over time: the card line is light grey instead of amber, so amber only means money out.',
   ] },

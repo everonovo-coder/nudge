@@ -66,11 +66,11 @@ PAGES.balance = {
       pageHead('Balance', CONFIG.currency),
       balanceHero(st),
       cardHero(st),
+      CARD() && sec('b-card', 'Card activity', cardBlock, { right: CARD().entries.length ? CARD().entries.length + (CARD().entries.length === 1 ? ' entry' : ' entries') : '' }),
       sec('b-goals', 'Goals', () => goalsBlock(st), { fold: false }),
       sec('b-trend', 'Over time', () => trendBlock(st, hst), { open: true, right: hst ? 'by ' + (hst.monthly ? 'month' : 'week') : '' }),
       sec('b-tags', 'By tag', () => tagsBlock(st), { open: true }),
       sec('b-streams', 'Revenue streams', () => streamsBlock(st), { right: st.yearly ? '~' + money(Math.round(st.yearly / 12)) + '/mo' : streams ? streams + (streams === 1 ? ' stream' : ' streams') : '' }),
-      CARD() && sec('b-card', 'Card activity', cardBlock, { right: CARD().entries.length ? CARD().entries.length + (CARD().entries.length === 1 ? ' entry' : ' entries') : '' }),
       sec('b-entries', 'Entries', () => entriesBlock(st), { right: es ? es + (es === 1 ? ' entry' : ' entries') : '' }),
       h('button', { class: 'sec', type: 'button', onclick: () => go('shelf') },
         h('span', { class: 'sl', text: 'Game shelf' }), h('span', { class: 'ln' }), h('span', { class: 'sr', text: 'sale ' + (M().shelfPaused ? 'paused' : 'on') }), h('span', { class: 'pm go', 'aria-hidden': 'true' })),
@@ -225,7 +225,7 @@ function addMonths(k, n) { const d = fromKey(k.slice(0, 8) + '01'); d.setMonth(d
 const shortMD = k => fromKey(k).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const monthName = (k, len) => fromKey(k).toLocaleDateString('en-US', { month: len || 'short' });
 
-// Weeks (at least 6), or months once there's more than 16 weeks to show (the last 12 at most).
+// Weeks (at least 3, from the first week with anything in it), or months once there's more than 16 weeks to show (the last 12 at most).
 // Spendable at the end of each day is worked back from today's figure through the entries,
 // so a hand adjustment of the balance shows as money that was already there.
 function moneyHistory(st) {
@@ -242,7 +242,7 @@ function moneyHistory(st) {
     const oldest = addMonths(t, -11), from = first.slice(0, 8) + '01' > oldest ? first.slice(0, 8) + '01' : oldest;
     for (let k = from; k <= t; k = addMonths(k, 1)) buckets.push({ from: k, to: addMonths(k, 1) });
   } else {
-    const last = weekStart(t), min = addDays(last, -35), w = weekStart(first);
+    const last = weekStart(t), min = addDays(last, -14), w = weekStart(first);
     for (let k = w < min ? w : min; k <= t; k = addDays(k, 7)) buckets.push({ from: k, to: addDays(k, 7) });
   }
   const from = buckets[0].from, lineFrom = first > from ? first : from;
@@ -341,6 +341,8 @@ function trendBlock(st, hst) {
 
   const what = monthly ? 'month' : 'week';
   const head = cur.now ? 'This ' + what : monthly ? monthName(cur.from, 'long') + (cur.from.slice(0, 4) !== t.slice(0, 4) ? ' ' + cur.from.slice(0, 4) : '') : 'Week of ' + shortMD(cur.from);
+  // A label and its number never split across lines.
+  const pair = (label, value) => h('span', { style: 'white-space:nowrap' }, label + ' ', h('b', { text: value }));
   const chart = (g, hgt, label) => sv('svg', { class: 'chart', viewBox: `0 0 ${W} ${hgt}`, width: W, height: hgt, role: 'img', 'aria-label': label }, g);
   return h('div', { class: 'blk', style: 'gap:8px' },
     h('div', { class: 'legend' },
@@ -355,10 +357,10 @@ function trendBlock(st, hst) {
     h('div', { class: 'tread' },
       h('span', { class: 'k', text: head }),
       h('p', { class: 'readout' },
-        'In ', h('b', { text: (cur.tin ? '+' : '') + money(cur.tin) }),
-        ' · Out ', h('b', { text: (cur.tout ? '−' : '') + money(cur.tout) }),
-        cur.end != null && [' · Spendable ', h('b', { text: money(cur.end) })],
-        cur.owed != null && [' · Card ', h('b', { text: money(cur.owed) })])),
+        pair('In', (cur.tin ? '+' : '') + money(cur.tin)), ' · ',
+        pair('Out', (cur.tout ? '−' : '') + money(cur.tout)),
+        cur.end != null && [' · ', pair('Spendable', money(cur.end))]),
+      cur.owed != null && h('p', { class: 'readout' }, pair('Owed on card', money(cur.owed)))),
     null);
 }
 

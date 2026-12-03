@@ -52,6 +52,8 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   ok('spendable after paying it off', t.includes('Spendable after paying $265'), t);
   ok('the balance itself is unchanged by a purchase', (await p.evaluate(() => moneyState().bal)) === 300);
   await p.locator('button.sec', { hasText: 'Card activity' }).click(); await p.waitForTimeout(150);
+  ok('Card activity sits right under the card, above Goals', (await p.locator('section.blk > .sec .sl').allTextContents()).slice(0, 2).join() === 'Card activity,Goals');
+  ok('the card is the plainer one, with a smaller number', await p.evaluate(() => { const [bal, card] = [...document.querySelectorAll('#app section.hud')]; return card.classList.contains('quiet') && parseFloat(getComputedStyle(card.querySelector('.big')).fontSize) < parseFloat(getComputedStyle(bal.querySelector('.big')).fontSize); }));
   ok('Card activity lists it', (await p.locator('section.blk', { has: p.locator('.sl', { hasText: 'Card activity' }) }).textContent()).includes('Made-up game'));
   // A refund takes it back off.
   await hero(p).locator('button', { hasText: '+ Purchase' }).click(); await p.waitForTimeout(150);
@@ -107,10 +109,11 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   ok('owed each day: nothing, then $50 from Nov 3, then $70 from Nov 20', O.o['2026-11-02'] === 0 && O.o['2026-11-03'] === 50 && O.o['2026-11-19'] === 50 && O.o['2026-11-20'] === 70 && O.o['2026-12-02'] === 70, JSON.stringify(O.b));
   ok('a second line and a legend entry for it, grey so it isn’t read as money out', (await ot.locator('svg.chart path.owed[stroke="var(--fg2)"]').count()) === 1 && (await ot.locator('svg.chart [fill="var(--out)"]:not(.cb)').count()) === 0 && (await ot.locator('.legend').first().textContent()).includes('Owed on card'));
   let ro = (await ot.locator('.tread > *').allTextContents()).join(' ');
-  ok('readout shows what’s owed on the card', ro.endsWith('· Card $70'), ro);
+  ok('readout shows what’s owed on the card', ro.endsWith('Owed on card $70'), ro);
   await ot.locator('svg.chart').first().locator('rect[style*="cursor"]').nth(1).click(); await p.waitForTimeout(200);
   ro = (await ot.locator('.tread > *').allTextContents()).join(' ');
-  ok('tap a week: owed at its end', ro.startsWith('Week of Nov 2') && ro.endsWith('· Card $50'), ro);
+  ok('owed on its own line, each label kept with its number', (await ot.locator('.tread p.readout').count()) === 2 && (await ot.locator('.tread p.readout span[style*=nowrap]').count()) === 4);
+  ok('tap a week: owed at its end', ro.startsWith('Week of Nov 2') && ro.endsWith('Owed on card $50'), ro);
   s = await stray(p); ok('Over time with a card: nothing sideways, no stray words', !s.over && !s.words, JSON.stringify(s));
   await p.screenshot({ path: OUT + '/balance-card-over-time.png', fullPage: true });
   await p.context().close();

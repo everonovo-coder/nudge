@@ -83,7 +83,7 @@ function cardHero(bst) {
     else dueLine = h('p', { class: 'cov ok', text: due.statement > 0 ? 'Statement paid' : 'Nothing due' });
   }
   const after = cents(bst.spendable - owed);
-  return hud(null,
+  return hud('quiet cc',
     h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Credit card' }),
       h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => formSheet('card', 'Card settings', cardSettingsForm) }, 'Card settings')),
     h('p', { class: 'big' }, countNum(owed, 'money'), h('small', { text: 'owed' })),
