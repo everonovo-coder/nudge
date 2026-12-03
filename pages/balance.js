@@ -312,15 +312,15 @@ function trendBlock(st, hst) {
   // Spendable: a step line through each day's end, a soft wash down to zero, and all goals as a dashed line.
   let d = 'M' + xd(lineFrom) + ' ' + yA(endOf[lineFrom]);
   for (let k = lineFrom; k <= t; k = addDays(k, 1)) d += 'V' + yA(endOf[k]) + 'H' + xEnd(k);
-  // What you owe on the card: a second step line in the money-out colour, no wash.
+  // What you owe on the card: a second step line in light grey, no wash. Amber is only for money out.
   let dOwed = null;
   if (owedOf) { dOwed = 'M' + xd(lineFrom) + ' ' + yA(owedOf[lineFrom]); for (let k = lineFrom; k <= t; k = addDays(k, 1)) dOwed += 'V' + yA(owedOf[k]) + 'H' + xEnd(k); }
   const gA = [band(HA), grid(ticksA, labA, yA),
     goals > 0 && sv('line', { x1: L, x2: W, y1: yA(goals), y2: yA(goals), stroke: 'var(--fg2)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7 }),
     sv('path', { class: 'wash', d: d + 'V' + yA(0) + 'H' + xd(lineFrom) + 'Z', fill: 'var(--accent)', opacity: 0.1 }),
     sv('path', { class: 'draw', pathLength: 1, d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
-    dOwed && sv('path', { class: 'draw owed', pathLength: 1, d: dOwed, fill: 'none', stroke: 'var(--out)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
-    dOwed && cur.owed != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.owed), r: 4.5, fill: 'var(--out)', stroke: 'var(--bg)', 'stroke-width': 2 }),
+    dOwed && sv('path', { class: 'draw owed', pathLength: 1, d: dOwed, fill: 'none', stroke: 'var(--fg2)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    dOwed && cur.owed != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.owed), r: 4.5, fill: 'var(--fg2)', stroke: 'var(--bg)', 'stroke-width': 2 }),
     cur.end != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.end), r: 4.5, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2 }),
     taps(HA)];
   // In and out: a column up for money in and one down for money out in each period, then the period labels,
@@ -345,7 +345,7 @@ function trendBlock(st, hst) {
   return h('div', { class: 'blk', style: 'gap:8px' },
     h('div', { class: 'legend' },
       h('span', null, h('i', { class: 'lk' }), 'Spendable'),
-      owedOf && h('span', null, h('i', { class: 'lk', style: 'background:var(--out)' }), 'Owed on card'),
+      owedOf && h('span', null, h('i', { class: 'lk', style: 'background:var(--fg2)' }), 'Owed on card'),
       goals > 0 && h('span', null, h('i', { class: 'lk dash' }), 'All goals ' + money(goals))),
     chart(gA, HA, 'Spendable each day since ' + shortMD(lineFrom) + (owedOf ? ', and what you owed on the card' : '') + (goals > 0 ? ', against all goals of ' + money(goals) : '') + '.'),
     flows && h('div', { class: 'legend', style: 'margin-top:6px' },
@@ -358,7 +358,7 @@ function trendBlock(st, hst) {
         'In ', h('b', { text: (cur.tin ? '+' : '') + money(cur.tin) }),
         ' · Out ', h('b', { text: (cur.tout ? '−' : '') + money(cur.tout) }),
         cur.end != null && [' · Spendable ', h('b', { text: money(cur.end) })],
-        cur.owed != null && [' · Card ', h('b', { class: 'out', text: money(cur.owed) })])),
+        cur.owed != null && [' · Card ', h('b', { text: money(cur.owed) })])),
     null);
 }
 

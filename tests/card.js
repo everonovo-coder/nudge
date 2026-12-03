@@ -105,7 +105,7 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   const ot = p.locator('section.blk', { has: p.locator('.sec .sl', { hasText: 'Over time' }) });
   const O = await p.evaluate(() => { const x = moneyHistory(moneyState()); return { o: x.owedOf, b: x.buckets.map(b => [b.from, b.owed]) }; });
   ok('owed each day: nothing, then $50 from Nov 3, then $70 from Nov 20', O.o['2026-11-02'] === 0 && O.o['2026-11-03'] === 50 && O.o['2026-11-19'] === 50 && O.o['2026-11-20'] === 70 && O.o['2026-12-02'] === 70, JSON.stringify(O.b));
-  ok('a second line and a legend entry for it', (await ot.locator('svg.chart path.owed').count()) === 1 && (await ot.locator('.legend').first().textContent()).includes('Owed on card'));
+  ok('a second line and a legend entry for it, grey so it isn’t read as money out', (await ot.locator('svg.chart path.owed[stroke="var(--fg2)"]').count()) === 1 && (await ot.locator('svg.chart [fill="var(--out)"]:not(.cb)').count()) === 0 && (await ot.locator('.legend').first().textContent()).includes('Owed on card'));
   let ro = (await ot.locator('.tread > *').allTextContents()).join(' ');
   ok('readout shows what’s owed on the card', ro.endsWith('· Card $70'), ro);
   await ot.locator('svg.chart').first().locator('rect[style*="cursor"]').nth(1).click(); await p.waitForTimeout(200);

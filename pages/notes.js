@@ -5,6 +5,9 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.18.1', date: 'Dec 3', items: [
+    'Balance, Over time: the card line is light grey instead of amber, so amber only means money out.',
+  ] },
   { v: '5.18', date: 'Dec 3', items: [
     'Auto: one page for what Nudge does by itself, at the bottom of Home. It all runs on this phone, while Nudge is open.',
     'Repeating items: Daily, Weekly or Monthly in an item\u2019s Edit, or + Add on Auto. Tick one and the next one waits in Coming up on its own date. A small loop marks them.',
