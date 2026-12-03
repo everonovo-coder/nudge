@@ -156,6 +156,43 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   s = await stray(p); ok('safe to spend at 360 px: nothing sideways, no stray words', !s.over && !s.words, JSON.stringify(s));
   await p.context().close();
 
+  // Pay you expect before the bill is due counts toward safe to spend. Today is Wed Dec 2; the bill is due Dec 30.
+  const PAY = (expected, extra = {}) => Object.assign({}, MONEY, { start: { amount: 19, setAt: ET('2026-11-01T09:00') },
+    streams: [{ id: 's1', name: 'Job', expected, note: '' }],
+    card: Object.assign({ limit: 1000, budget: null, stDay: null, dueDay: 30, start: null, entries: [C('2026-12-02', 'buy', 20, 'A made-up game')] }, extra) });
+  p = await open(PAY({ amount: 150, per: 'month', when: '', next: '2026-12-15' }));
+  t = await text(p);
+  ok('monthly pay on Dec 15, before the Dec 30 bill: counted', t.includes('Safe to spend $149') && t.includes('Your balance is $1 short of what you owe') && t.includes('Pay expected by Dec 30: +$150'), t);
+  await p.context().close();
+  p = await open(PAY({ amount: 50, per: 'week', when: '', next: '2026-11-21' }));
+  t = await text(p);
+  ok('weekly pay from a past date rolls forward: Dec 5, 12, 19, 26', t.includes('Pay expected by Dec 30: +$200') && t.includes('Safe to spend $199'), t);
+  await p.context().close();
+  p = await open(PAY({ amount: 150, per: 'month', when: '', next: '2026-12-02' }));
+  t = await text(p);
+  ok('pay due today isn’t counted until you log it, and the next one is after the bill', t.includes('Nothing safe to spend right now') && !t.includes('Pay expected'), t);
+  await p.context().close();
+  p = await open(PAY({ amount: 150, per: 'month', when: '', next: '2026-12-15' }, { budget: 60 }));
+  t = await text(p);
+  ok('your monthly limit still caps it', t.includes('Safe to spend $40'), t);
+  await p.context().close();
+  p = await open(PAY({ amount: 150, per: 'month', when: 'around the 15th' }, {}));
+  t = await text(p);
+  ok('an expected amount with no date isn’t counted', t.includes('Nothing safe to spend right now') && !t.includes('Pay expected'), t);
+  await p.context().close();
+  p = await open(PAY({ amount: 150, per: 'month', when: '', next: '2026-12-15' }, { stDay: 20, dueDay: 12 }));
+  t = await text(p);
+  ok('with a statement day, pay counts up to the due date of the bill a purchase today goes on (Jan 12)', t.includes('Pay expected by Jan 12: +$150'), t);
+  // Set the next pay date on a stream.
+  await p.locator('button.sec', { hasText: 'Revenue streams' }).click(); await p.waitForTimeout(150);
+  await p.locator('.goal.tap', { hasText: 'Job' }).click(); await p.waitForTimeout(150);
+  ok('the stream form shows the next pay date', (await p.inputValue('[data-keep="s-next"]')) === '2026-12-15');
+  await p.fill('[data-keep="s-next"]', '2027-01-15'); await sheetBtn(p, 'Save').click(); await p.waitForTimeout(250);
+  t = await text(p);
+  ok('changing it moves what counts (Jan 15 is after Jan 12)', (await saved(p)).streams[0].expected.next === '2027-01-15' && !t.includes('Pay expected'), t);
+  s = await stray(p); ok('expected pay: nothing sideways, no stray words', !s.over && !s.words, JSON.stringify(s));
+  await p.context().close();
+
   // Paid from somewhere else: nothing on Balance.
   p = await open(Object.assign({}, MONEY, { card: JSON.parse(JSON.stringify(CARD)) }));
   await hero(p).locator('button', { hasText: 'Pay' }).click(); await p.waitForTimeout(150);

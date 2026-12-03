@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.20', date: 'Dec 3', items: [
+    'Credit card: Safe to spend counts pay you expect before the bill is due.',
+    'Give a revenue stream an expected amount, how often it comes, and a Next pay date. Each payment after today and on or before the card’s due date counts. Pay due today counts once you log it.',
+    'The card shows how much expected pay it’s counting, and by when.',
+  ] },
   { v: '5.19', date: 'Dec 3', items: [
     'Credit card: Safe to spend. It’s the lower of what your balance could still pay off after what you owe, and what’s left of your own monthly limit.',
     'Set a monthly limit in Card settings (optional). Once there’s a statement day, the month runs from statement to statement.',

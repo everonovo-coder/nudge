@@ -467,15 +467,18 @@ function editStream(s) {
     const name = field({ 'data-keep': 's-name', value: s ? s.name : '', placeholder: 'e.g. Pension, Shifts', maxlength: 40, 'aria-label': 'Stream name' });
     const exp = field({ 'data-keep': 's-exp', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: ex ? ex.amount : '', placeholder: 'optional', 'aria-label': 'Expected amount' });
     const per = selectField({ 'data-keep': 's-per', 'aria-label': 'How often' }, ['week', 'month', 'quarter', 'year'].map(p => ({ v: p, l: 'a ' + p })), (ex && ex.per) || 'month');
+    const next = field({ 'data-keep': 's-next', type: 'date', value: (ex && ex.next) || '', 'aria-label': 'Next pay date (optional)' });
     const when = field({ 'data-keep': 's-when', value: (ex && ex.when) || '', placeholder: 'e.g. around the 20th', maxlength: 60, 'aria-label': 'When' });
     return h('div', { class: 'form' },
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Name' }), name),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Expected $' }), exp, per),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Next pay' }), next),
+      h('p', { class: 'small', text: 'With an amount and a date, pay due before your credit card bill counts toward Safe to spend.' }),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'When' }), when),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
         const n = name.value.trim(); if (!n) { name.focus(); return; }
         if (n === SHELF || M().streams.some(x => x !== s && x.name === n)) { toast('There’s already a stream with that name.'); return; }
-        const v = amount(exp.value), expected = v > 0 ? { amount: v, per: per.value, when: when.value.trim() } : null;
+        const v = amount(exp.value), expected = v > 0 ? { amount: v, per: per.value, when: when.value.trim(), next: next.value || '' } : null;
         if (!s) { M().streams.push({ id: uid(), name: n, expected, note: '' }); commit(); closeSheet(); toast('Stream added.'); return; }
         const was = { name: s.name, expected: s.expected }, moved = M().entries.filter(e => e.stream === s.name);
         moved.forEach(e => { e.stream = n; });

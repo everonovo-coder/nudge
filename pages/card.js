@@ -67,6 +67,30 @@ function cardOwedByDay(from) {
   return out;
 }
 
+// The next day the card has to be paid. With a statement day, it's the due date of the statement
+// a purchase made today goes on; without one, the next due day after today.
+function cardNextDue(c) {
+  if (!c.dueDay) return null;
+  const t = todayCal();
+  return c.stDay ? nextOnDay(nextOnDay(lastOnDay(t, c.stDay), c.stDay), c.dueDay) : nextOnDay(t, c.dueDay);
+}
+// Pay you expect after today and on or before a date: each revenue stream with an expected amount
+// and a Next pay date, repeated by how often it comes. Pay due today isn't counted until you log it.
+const PER_STEP = { week: [0, 7], month: [1, 0], quarter: [3, 0], year: [12, 0] };
+function expectedPay(until) {
+  const t = todayCal(), out = [];
+  M().streams.forEach(s => {
+    const ex = s.expected; if (!ex || !(ex.amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(ex.next || '')) return;
+    const [mo, dd] = PER_STEP[ex.per] || PER_STEP.month, d0 = fromKey(ex.next), day = d0.getDate();
+    for (let n = 0; n < 400; n++) {
+      const k = mo ? dayInMonth(d0.getFullYear(), d0.getMonth() + n * mo, day) : addDays(ex.next, n * dd);
+      if (k > until) break;
+      if (k > t) out.push({ name: s.name, date: k, amount: ex.amount });
+    }
+  });
+  return out;
+}
+
 // Safe to spend on the card: the lower of what's left of your monthly limit (if you set one)
 // and what your balance could still pay off after what you already owe. Never below zero.
 // The month is your statement period once there's a statement day, the calendar month until then.
@@ -80,7 +104,10 @@ function cardSafe() {
     const spent = cents(Math.max(0, sum(c.entries.filter(e => e.kind !== 'pay' && entryDay(e) >= from), cardEffect)));
     budget = { amount: c.budget, spent, left: cents(c.budget - spent), until: last ? nextOnDay(last, c.stDay) : null };
   }
-  return { safe: cents(Math.max(0, budget ? Math.min(budget.left, payable) : payable)), payable, budget };
+  // Pay expected before the bill is due counts as money you'll have to pay it with.
+  const by = cardNextDue(c), pays = by ? expectedPay(by) : [], pay = cents(sum(pays, x => x.amount));
+  const room = cents(payable + pay);
+  return { safe: cents(Math.max(0, budget ? Math.min(budget.left, room) : room)), payable, budget, pay, by };
 }
 
 /* ── The card on Balance ─────────────────────────────────── */
@@ -107,6 +134,7 @@ function cardHero(bst) {
     h('p', { class: 'cov safe ' + (sf.safe > 0 ? 'ok' : 'low'), text: sf.safe > 0 ? 'Safe to spend ' + money(sf.safe) : 'Nothing safe to spend right now' }),
     bg && h('p', { class: 'small', text: 'Monthly limit: ' + (bg.left < 0 ? money(-bg.left) + ' over ' + money(bg.amount) : money(bg.left) + ' of ' + money(bg.amount) + ' left') + (bg.until ? ' until ' + fmtDate(bg.until) : '') }),
     h('p', { class: 'small', text: sf.payable >= 0 ? 'Your balance could pay off ' + money(sf.payable) + ' more' : 'Your balance is ' + money(-sf.payable) + ' short of what you owe' }),
+    sf.pay > 0 && h('p', { class: 'small', text: 'Pay expected by ' + fmtDate(sf.by) + ': +' + money(sf.pay) }),
     limit && [h('div', { class: 'bar', role: 'img', 'aria-label': Math.round(used) + '% of the limit used' }, h('i', { style: 'width:' + clamp(used, 0, 100) + '%' + (useCls === 'ok' ? '' : ';background:' + (useCls === 'low' ? 'var(--warn)' : 'var(--out)')) })),
       h('p', { class: 'small', text: (avail < 0 ? money(-avail) + ' over the ' : money(avail) + ' left of ') + money(limit) + ' limit' })],
     due && h('p', { class: 'small', text: 'Next statement ' + fmtDate(due.next) }),
