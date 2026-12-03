@@ -5,6 +5,14 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.18', date: 'Dec 3', items: [
+    'Auto: one page for what Nudge does by itself, at the bottom of Home. It all runs on this phone, while Nudge is open.',
+    'Repeating items: Daily, Weekly or Monthly in an item\u2019s Edit, or + Add on Auto. Tick one and the next one waits in Coming up on its own date. A small loop marks them.',
+    'At: an item can have a time. On its day it waits at the bottom of Today until then, then moves to the top.',
+    'A call must whose hours have passed moves itself to the next open day that has no must, once. Home says so once, with Did it if you already had.',
+    'Dose reminder: from your usual time until you log it, Home shows your med with Took it. With no usual time set, it uses when you usually log it. \u00d7 hides it for the day.',
+    'Refill: extra doses you log bring the run-out date forward. Auto sets how many days ahead it warns.',
+  ] },
   { v: '5.17.1', date: 'Dec 2', items: [
     'Balance, Over time: what you owe on the credit card is a second line on the spendable chart, with its amount in the readout.',
   ] },

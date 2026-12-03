@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.17.1';
+const VERSION = '5.18';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -29,6 +29,9 @@ function fresh() {
     health: { entries: [], moving: null },   // moving: { since, reset? } while a move is timing
     money: { start: null, savTarget: null, entries: [], streams: [], goals: [], games: [], shelfPaused: true, card: null },   // card: see pages/card.js
     notes: { pattern: '' },
+    // Auto (pages/auto.js): roll: call musts move themselves; dose: dose reminder on Home; refillDays: null = settings;
+    // skip: { medId: day hidden }; moved: notices of musts that moved themselves, shown on the day they moved
+    auto: { roll: true, dose: true, refillDays: null, skip: {}, moved: [] },
     lastBackup: null,
     seenVersion: VERSION, // the version whose "Updated to" line was shown (see pages/notes.js)
   };
@@ -61,7 +64,7 @@ function upgrade(s) {
   if (s.seenVersion === undefined) s.seenVersion = '5.1';
   const base = fresh();
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
-  for (const k of ['fuel', 'health', 'money', 'notes', 'rest']) s[k] = Object.assign({}, base[k], s[k]);
+  for (const k of ['fuel', 'health', 'money', 'notes', 'rest', 'auto']) s[k] = Object.assign({}, base[k], s[k]);
   if (mustsOnlyXp(s)) UPGRADED = true;
   // Home has Today and Coming up; the old Later list becomes Coming up.
   s.items.forEach(i => { if (i.list === 'later') { i.list = 'coming'; i.value = i.value || (i.week ? 'this week' : ''); } });
@@ -523,8 +526,11 @@ function applyUpdate() {
   if (isTyping() || SHEET.name) { setTimeout(applyUpdate, 2000); return; }
   location.reload();
 }
+// What Nudge does by itself (pages/auto.js). Runs when Nudge opens, comes back into view, or a new day starts,
+// never while a sheet is open.
+function runAuto() { try { if (typeof autoRun === 'function' && !SHEET.name) autoRun(); } catch (e) {} }
 function tick() {
-  if (lastDay !== today()) { lastDay = today(); UI.editMust = false; UI.ciEdit = false; }
+  if (lastDay !== today()) { lastDay = today(); UI.editMust = false; UI.ciEdit = false; runAuto(); }
   if (isTyping() || SHEET.name) return;
   if (Date.now() - lastScroll < 1500) { clearTimeout(tick.retry); tick.retry = setTimeout(tick, 1600); return; }
   render();
@@ -568,7 +574,14 @@ function applyAdd(pack) {
     if (!it.text || has(it.text)) return;
     const done = it.done ? (it.done === true ? Date.now() - (i + 1) * 60e3 : fromKey(it.done).getTime()) : null;
     const date = isDay(it.date) ? it.date : undefined;
-    S.items.push({ id: uid(), text: it.text, value: it.value || '', date, list: it.list === 'coming' || (date && date > today()) ? 'coming' : 'today', doneAt: done, undated: it.done === true || undefined, created: Date.now() });
+    const item = { id: uid(), text: it.text, value: it.value || '', date, list: it.list === 'coming' || (date && date > today()) ? 'coming' : 'today', doneAt: done, undated: it.done === true || undefined, created: Date.now() };
+    // Since V5.18: repeat ('daily', 'weekly', 'monthly') and time ('HH:MM', when it can be done)
+    if (!done && (it.repeat === 'daily' || it.repeat === 'weekly' || it.repeat === 'monthly')) {
+      item.repeat = it.repeat;
+      if (it.repeat === 'monthly') item.anchor = Number((date || today()).slice(8));
+    }
+    if (isHHMM(it.time)) item.time = it.time;
+    S.items.push(item);
     n++;
   });
   // My meds: added only if that med isn't set up yet.
@@ -591,7 +604,8 @@ function offerAdd(pack) {
     const taken = mustFor(day) && mustFor(day).text !== pm.text;   // that day has another must: this one goes on Today
     lines.push([taken ? 'Today' : 'Must', pm.text + (pm.why ? ' \u00b7 ' + pm.why : '') + (pm.kind === 'call' ? ' \u00b7 call' + (pm.phone ? ' ' + pm.phone : '') : pm.kind === 'form' ? ' \u00b7 form' : '') + (day !== today() ? ' \u00b7 ' + dayLabel(day) : '') + (taken ? ' (that day already has a must)' : '')]);
   }
-  (pack.items || []).forEach(it => lines.push([it.done ? 'Done' : it.list === 'coming' || (isDay(it.date) && it.date > today()) ? 'Coming up' : 'Today', it.text + (it.value ? ' \u00b7 ' + it.value : '') + (isDay(it.date) ? ' \u00b7 ' + dayLabel(it.date) : '')]));
+  (pack.items || []).forEach(it => lines.push([it.done ? 'Done' : it.list === 'coming' || (isDay(it.date) && it.date > today()) ? 'Coming up' : 'Today', it.text + (it.value ? ' \u00b7 ' + it.value : '') + (isDay(it.date) ? ' \u00b7 ' + dayLabel(it.date) : '')
+    + (isHHMM(it.time) ? ' \u00b7 ' + hm12(it.time) : '') + (!it.done && /^(daily|weekly|monthly)$/.test(it.repeat || '') ? ' \u00b7 ' + it.repeat : '')]));
   (pack.meds || []).forEach(md => md && typeof md.item === 'string' && md.item.trim() && lines.push(['My med', shortName(md.item) + (md.dose ? ' ' + md.dose + ' mg' : '') + (isHHMM(md.time) ? ' \u00b7 ' + hm12(md.time) : '')
     + ((S.fuel.meds || []).some(x => x.item === md.item) ? ' (already set up, skipped)' : '')]));
   const mustXp = pack.xp ? (pack.xp.days || []).reduce((n, d) => { const m = /Must\s+(\d+)/i.exec(d.note || ''); return n + (m ? Number(m[1]) : 0); }, 0) : 0;
@@ -612,13 +626,14 @@ function checkAddLink() {
 
 function boot() {
   if (UPGRADED) save();   // keep the converted data
+  runAuto();
   UI.page = (history.state && PAGES[history.state.page] && history.state.page) || 'home';
   render();
   setupPullToRefresh();
   checkAddLink();
   window.addEventListener('hashchange', checkAddLink);
   setInterval(tick, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfChanged(); tick(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reloadIfChanged(); runAuto(); tick(); } });
   window.addEventListener('storage', e => { if (e.key === KEY && !SHEET.name) { S = load(); render(); } });
   $('#scroll').addEventListener('scroll', () => { lastScroll = Date.now(); }, { passive: true });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); UI.installEvt = e; render(); });
@@ -634,7 +649,7 @@ function boot() {
     // and switch to a new version by itself as soon as you're not typing.
     const hadVersion = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(reg => {
-      const check = () => reg.update().catch(() => {});
+      const check = () => reg && reg.update().catch(() => {});
       document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
       setInterval(check, 30 * 60e3);
     }).catch(() => {});

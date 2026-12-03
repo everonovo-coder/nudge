@@ -16,13 +16,15 @@ Nudge is a personal ADHD app: a phone web app (PWA) in plain JavaScript, with no
 - `settings.js` sets `CONFIG`; `core.js` fills any missing key from `CONFIG_DEFAULTS`.
 - `core.js`: the saved state `S` (`fresh()` for a new install, `upgrade()` brings old data up to date), `save()` and `commit()`, the `h()` DOM helper, pages and bottom sheets, navigation (Home is the hub; `go(page)`), add links (`decodeAdd`, `applyAdd`), and boot.
 - Each page registers `PAGES.<name> = { theme, render() }` and redraws in full on every change. Inputs with `data-keep` keep half-typed text across redraws.
-- `pages/`: `home.js` (Home, the must with call and form mode, lists, Plan tomorrow, calendar files, Status), `fuel.js` (caffeine and medication timing), `meds.js` (My meds, how it worked, med guide), `health.js`, `balance.js`, `stuck.js`, `rest.js`, `more.js` (Backup), `notes.js` (patch notes), `claude.js` (Send to Claude).
+- `pages/`: `home.js` (Home, the must with call and form mode, lists, Plan tomorrow, calendar files, Status), `fuel.js` (caffeine and medication timing), `meds.js` (My meds, how it worked, med guide), `health.js`, `balance.js`, `stuck.js`, `rest.js`, `more.js` (Backup), `notes.js` (patch notes), `claude.js` (Send to Claude), `auto.js` (Auto: repeating items, times on items, must roll-over, dose reminder, Home's Now card, and the Auto settings page; its settings are saved in `S.auto`, on the phone).
+- Auto runs inside the app only (`runAuto` in `core.js`: at boot, when the app comes back into view, and when a new day starts). Firefox on Android can't show a notification at a set time while the app is closed without a server, and there is no server, so nothing is scheduled outside the app.
 - `sw.js`: network first, falling back to the saved copy after 4 seconds. The cache name carries the version.
 
 ## The link to the owner's ADHD project
 
 - Send to Claude (`pages/claude.js`) builds a plain-text "Nudge update" that the owner pastes into their Claude project. Money is left out on purpose.
 - The project sends things back as add links: `https://everonovo-coder.github.io/nudge/#add=` followed by base64url JSON `{ v: 1, id, title?, must?, items?, meds?, xp? }`. They only ever add, never replace (see `applyAdd`). Keep the format backward compatible: links already sent must keep working.
+- Since V5.18 an item in `items` can also have `repeat` (`'daily'`, `'weekly'` or `'monthly'`) and `time` (`'HH:MM'`, when it can be done).
 
 ## Releasing a version
 

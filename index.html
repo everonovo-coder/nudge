@@ -17,6 +17,7 @@
   - pages/meds.js    My meds, refills, how it worked, med guide (part of Fuel)
   - pages/notes.js   Patch notes (tap the version on Home)
   - pages/claude.js  Send to Claude: the update you paste into your ADHD project
+  - pages/auto.js    Auto: repeating items, must roll-over, dose reminder, refill warning
   manifest.webmanifest, sw.js, icons/, fonts/ only help it install and work offline.
 -->
 <html lang="en" data-tab="today">
@@ -595,6 +596,22 @@ textarea.field{resize:vertical;line-height:1.4}
 :root,html[data-tab]:not([data-tab=resting]),.t-stuck,.t-checkin{--bg:#0a0c0f;--raise:#14171c;--raise2:#1b1f25;--field:#0f1216;--line:#232830;--line2:#313844;--fg:#f3f5f8;--fg2:#c9ced6;--muted:#8b93a0}
 .ptile{border-color:color-mix(in srgb,var(--pc) 34%,transparent);background:color-mix(in srgb,var(--pc) 5%,var(--raise))}
 .ptile .pth svg{background:color-mix(in srgb,var(--pc) 16%,transparent)}
+/* ── Auto (V5.18): Home's Now card, repeating and timed items, the Auto page ── */
+.nowcard{padding:2px 6px 2px 16px;gap:0}
+.nr{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 0;border-top:1px solid var(--hair)}
+.nr:first-child{border-top:0}
+.nr .nt{flex:1;min-width:0;display:flex;flex-direction:column;font-size:14px;color:var(--muted)}
+.nr .nt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr .nt b{font-weight:600;font-size:16px;line-height:1.3;color:var(--fg);overflow-wrap:anywhere}
+.nr .btn{flex:0 0 auto;min-height:42px;padding:0 16px;border-radius:13px;font-size:15px}
+.nr .x{margin-right:0;margin-left:-6px}
+.nr.dose{--accent:#ff9a45;--accent-ink:#1c0e03}
+.item .rp{flex:0 0 auto;display:grid;place-items:center;color:var(--muted)}
+.item .rp svg{width:15px;height:15px}
+.item .val.wait{color:var(--muted)}
+.item .val.due{color:var(--accent);font-weight:500}
+.seg.rep button{font-size:14px;padding:0 4px}
+.frow>.seg.onoff{flex:0 0 136px}
 </style>
 </head>
 <body>
@@ -602,19 +619,20 @@ textarea.field{resize:vertical;line-height:1.4}
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <!-- When you change a file, bump ?v= on all of these (and CACHE in sw.js) so phones load the new set together. -->
-<script src="settings.js?v=5.17.1"></script>
-<script src="core.js?v=5.17.1"></script>
-<script src="pages/home.js?v=5.17.1"></script>
-<script src="pages/stuck.js?v=5.17.1"></script>
-<script src="pages/rest.js?v=5.17.1"></script>
-<script src="pages/fuel.js?v=5.17.1"></script>
-<script src="pages/meds.js?v=5.17.1"></script>
-<script src="pages/health.js?v=5.17.1"></script>
-<script src="pages/balance.js?v=5.17.1"></script>
-<script src="pages/card.js?v=5.17.1"></script>
-<script src="pages/more.js?v=5.17.1"></script>
-<script src="pages/notes.js?v=5.17.1"></script>
-<script src="pages/claude.js?v=5.17.1"></script>
+<script src="settings.js?v=5.18"></script>
+<script src="core.js?v=5.18"></script>
+<script src="pages/home.js?v=5.18"></script>
+<script src="pages/stuck.js?v=5.18"></script>
+<script src="pages/rest.js?v=5.18"></script>
+<script src="pages/fuel.js?v=5.18"></script>
+<script src="pages/meds.js?v=5.18"></script>
+<script src="pages/health.js?v=5.18"></script>
+<script src="pages/balance.js?v=5.18"></script>
+<script src="pages/card.js?v=5.18"></script>
+<script src="pages/more.js?v=5.18"></script>
+<script src="pages/notes.js?v=5.18"></script>
+<script src="pages/claude.js?v=5.18"></script>
+<script src="pages/auto.js?v=5.18"></script>
 <script>boot();</script>
 </body>
 </html>

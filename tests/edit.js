@@ -78,7 +78,8 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   ok('Use this one moves it and puts the other on Today', s.musts.length === 1 && s.musts[0].day === '2026-12-02' && s.musts[0].text === 'Send the form' && s.items.some(i => i.text === 'Other must' && i.list === 'today'));
   // item sheet: Edit item with labels
   await p.locator('.item .txt', { hasText: 'Other must' }).click(); await p.waitForTimeout(200);
-  ok('item sheet: Edit item, labelled What, When, Note', (await txt('.sheet h2')) === 'Edit item' && (await p.locator('.sheet .frow > .lbl').allTextContents()).join() === 'What,When,Note');
+  ok('item sheet: Edit item, labelled What, When, At, Note, with Once to Monthly', (await txt('.sheet h2')) === 'Edit item' && (await p.locator('.sheet .frow > .lbl').allTextContents()).join() === 'What,When,At,Note'
+    && (await p.locator('.sheet .seg.rep button').allTextContents()).join() === 'Once,Daily,Weekly,Monthly' && (await txt('.sheet .seg.rep button.on')) === 'Once');
   await p.click('.sheet .x'); await sheetGone();
   // Status: one XP line, no Pages row
   await p.evaluate(() => go('status')); await p.waitForTimeout(200);

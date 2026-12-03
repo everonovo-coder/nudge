@@ -24,8 +24,10 @@ function nudgeUpdate() {
   const wk = S.musts.filter(x => x.day > addDays(k, -7) && x.day <= k);
   if (wk.length) L.push('Musts, last 7 days: ' + wk.filter(x => x.doneAt).length + ' of ' + wk.length + ' done');
   const td = openItems('today'), cu = openItems('coming');
-  L.push('Today (' + td.length + '): ' + (td.length ? listOut(td, i => i.text) : 'nothing'));
-  L.push('Coming up (' + cu.length + '): ' + (cu.length ? listOut(cu, i => i.text + (i.date ? ' (' + dayLabel(i.date) + ')' : '')) : 'nothing'));
+  // (Thu, weekly, from 2:00 pm)
+  const tag = (i, date) => { const a = [date && dayLabel(i.date), isRepeat(i.repeat) && i.repeat, isHHMM(i.time) && 'from ' + hm12(i.time)].filter(Boolean); return a.length ? ' (' + a.join(', ') + ')' : ''; };
+  L.push('Today (' + td.length + '): ' + (td.length ? listOut(td, i => i.text + tag(i, false)) : 'nothing'));
+  L.push('Coming up (' + cu.length + '): ' + (cu.length ? listOut(cu, i => i.text + tag(i, !!i.date)) : 'nothing'));
   const done = S.items.filter(i => i.doneAt && now - i.doneAt < 7 * 864e5 && !i.undated).sort((a, b) => b.doneAt - a.doneAt);
   if (done.length) L.push('Done, last 7 days (' + done.length + '): ' + listOut(done, i => i.text));
   L.push('');

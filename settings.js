@@ -67,7 +67,7 @@ const CONFIG = {
   // ── Home ────────────────────────────────────────────────
   planFrom: 18,         // "Plan tomorrow" shows on Home from this hour (24-hour clock)
   reminderHour: 9,      // calendar reminders for dated items go off at this hour that day
-  refillWarnDays: 7,    // My meds turns amber, and the refill reminder goes off, this many days before you run out
+  refillWarnDays: 7,    // My meds turns amber, and the refill reminder goes off, this many days before you run out (Auto in the app can change it)
   bedtime: '23:00',     // used for caffeine at bedtime until the Rest button has a week of sleep to go on
 
   // ── Other ───────────────────────────────────────────────

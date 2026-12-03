@@ -16,12 +16,27 @@ const hm12 = hhmm => { const [a, b] = hhmm.split(':').map(Number); return clock1
 function takenToday(med, k = today()) {
   return S.fuel.entries.filter(e => e.type === 'medication' && e.item === med.item && dayKey(e.at) === k).sort((a, b) => b.at - a.at)[0] || null;
 }
+// How many days ahead a refill warns: set on Auto, or settings.js.
+function warnDays() { const d = S.auto && Number(S.auto.refillDays); return d > 0 ? d : CONFIG.refillWarnDays; }
+// Doses logged since the pickup beyond what you usually take in a day use the fill up sooner.
+// Only ever brings the run-out date earlier, never later, so a missed log can't make a warning late.
+function extraDays(med) {
+  const per = {};
+  S.fuel.entries.forEach(e => {
+    if (e.type !== 'medication' || e.item !== med.item) return;
+    const d = dayKey(e.at); if (d >= med.pickup) per[d] = (per[d] || 0) + 1;
+  });
+  const counts = Object.values(per);
+  if (!counts.length) return 0;
+  const usual = Math.max(1, Math.round(median(counts)));
+  return Math.ceil(sum(counts, c => Math.max(0, c - usual)) / usual);
+}
 // Days left from the last pickup and how many days each fill lasts.
 function refillOf(med) {
   if (!med.supply || !med.pickup) return null;
-  const runOut = addDays(med.pickup, Number(med.supply));
+  const runOut = addDays(med.pickup, Number(med.supply) - extraDays(med));
   const left = Math.round((fromKey(runOut) - fromKey(today())) / 864e5);
-  return { runOut, left, soon: left <= CONFIG.refillWarnDays };
+  return { runOut, left, soon: left <= warnDays() };
 }
 function refillShort(r) {
   if (r.left < 0) return 'ran out';
@@ -113,7 +128,7 @@ function doseReminder(m) {
 // An all-day event a week (refillWarnDays) before you run out.
 function refillReminder(m) {
   const r = refillOf(m), now = keyOf(new Date());
-  let d = addDays(r.runOut, -CONFIG.refillWarnDays); if (d < now) d = now;
+  let d = addDays(r.runOut, -warnDays()); if (d < now) d = now;
   saveIcs('nudge-refill.ics', icsFile(icsEvent({ id: 'refill-' + m.id + '-' + r.runOut, title: 'Refill ' + shortName(m.item), note: 'Runs out around ' + dayLabel(r.runOut) + '. Call the pharmacy, or book the renewal if the prescription is used up.', date: d })), 'Refill ' + shortName(m.item));
 }
 
@@ -162,7 +177,8 @@ function fuelTileState(now = Date.now()) {
   if (due) return { kind: 'refill', due };
   const a = activeMeds(now).sort((x, y) => y.e.at - x.e.at)[0];
   if (a) return { kind: 'active', a };
-  const late = myMeds().find(m => m.time && !takenToday(m) && now > atOnDay(today(), m.time) + 3600e3);
+  // With the dose reminder on, Home's Now card already says this, with Took it.
+  const late = S.auto && S.auto.dose === false && myMeds().find(m => m.time && !takenToday(m) && now > atOnDay(today(), m.time) + 3600e3);
   if (late) return { kind: 'late', late };
   return { kind: 'caffeine' };
 }

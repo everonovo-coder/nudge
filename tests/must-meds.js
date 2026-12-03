@@ -111,7 +111,12 @@ const at = s => new Date(s + '-05:00');
   ok('with a med set, My meds leads Right now (no separate section)', !secs2.includes('My meds') && await p.locator('.hud .mymeds.hero .mymed').count() === 1, secs2.join(','));
   ok('row: name, not logged, usual time, refill countdown', (await txt('.mymed .mmn')) === 'Concerta 30 mg' && (await txt('.mymed .mmt')) === 'usually 8:00 am' && (await txt('.mymed .mmr')) === '10 days' && await p.locator('.mymed .refill .bar').count() === 1 && await p.locator('.mymed .mmr.warn').count() === 0, await txt('.mymed .mmr'));
   await p.evaluate(() => go('home')); await p.waitForTimeout(200);
-  ok('Home tile: not logged yet (2 h past usual time)', (await p.locator('.t-fuel .pts').textContent()) === 'Not taken Concerta', await p.locator('.t-fuel .pts').textContent());
+  // V5.18: Home's Now card has the dose with Took it, so the Fuel tile doesn't say it again
+  ok('Home: Now card has the dose not logged yet; the tile doesn\u2019t repeat it', (await txt('.nowcard .nr.dose .nt')) === 'Concerta 30 mgusually 8:00 am' && await p.locator('.nowcard .nr.dose .btn', { hasText: 'Took it' }).count() === 1
+    && !(await p.locator('.t-fuel .pts').textContent()).includes('Not taken'), await txt('.nowcard'));
+  await p.evaluate(() => { S.auto.dose = false; render(); });
+  ok('dose reminder off: no Now card, the tile says Not taken (2 h past usual time)', await p.locator('.nowcard').count() === 0 && (await p.locator('.t-fuel .pts').textContent()) === 'Not taken Concerta', await p.locator('.t-fuel .pts').textContent());
+  await p.evaluate(() => { S.auto.dose = true; save(); render(); });
   await p.evaluate(() => go('fuel')); await p.waitForTimeout(200);
   await p.click('.mymed .tookit'); await p.waitForTimeout(300);
   ok('Took it logs the dose', (await txt('.mymed .mmat')) === '10:00 am' && await p.evaluate(() => S.fuel.entries.filter(e => e.type === 'medication' && e.item.startsWith('Concerta') && e.dose === 30).length === 1) && (await txt('.mymed .link.more')) === '+ Another dose');

@@ -44,7 +44,7 @@ function rollDue() {
 }
 const openItems = list => {
   const items = S.items.filter(i => i.list === list && !i.doneAt);
-  return list === 'coming' ? items.slice().sort((a, b) => (a.date || '9999') .localeCompare(b.date || '9999')) : items;
+  return list === 'coming' ? items.slice().sort((a, b) => (a.date || '9999') .localeCompare(b.date || '9999')) : sortToday(items);
 };
 
 PAGES.home = {
@@ -64,6 +64,7 @@ PAGES.home = {
       h('button', { class: 'xpbar', type: 'button', 'aria-label': 'Level ' + L.n + ', ' + x.xp + ' XP, ' + (L.hi - x.xp) + ' XP to Level ' + (L.n + 1), onclick: () => go('status') },
         xpFill(pct, L)),
       updatedNote(),
+      nowCard(),
       mustCard(k),
       planCard(k),
       h('div', { class: 'tiles4' }, [['balance', 'Balance'], ['fuel', 'Fuel'], ['health', 'Health'], ['stuck', 'Stuck']].map(([id, label]) =>
@@ -77,6 +78,7 @@ PAGES.home = {
       installNote(),
       h('div', { class: 'foot' },
         h('button', { class: 'link', type: 'button', onclick: openClaude }, 'Send to Claude'),
+        h('button', { class: 'link', type: 'button', onclick: () => go('auto') }, 'Auto'),
         h('button', { class: 'link', type: 'button', onclick: () => go('backup') }, backupText())),
     ];
   },
@@ -134,7 +136,8 @@ function tileViz(id) {
 
 /* ── Must ─────────────────────────────────────────────────── */
 // A must can be a call or a form. These details travel with it when it's carried, planned or moved.
-const MUST_EXTRA = ['kind', 'phone', 'open', 'close', 'weekdays', 'ready', 'link', 'notes'];
+// rolled: it already moved itself once (Auto), so it won't again.
+const MUST_EXTRA = ['kind', 'phone', 'open', 'close', 'weekdays', 'ready', 'link', 'notes', 'rolled'];
 const extrasOf = m => { const x = {}; MUST_EXTRA.forEach(f => { if (m && m[f] != null && m[f] !== '') x[f] = m[f]; }); return x; };
 const linesOf = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const telOf = p => 'tel:' + String(p || '').replace(/[^\d+*#,]/g, '');
@@ -194,7 +197,7 @@ function mustCard(k) {
     next && h('div', { class: 'nextup' },
       h('span', { class: 'k', text: 'Next from Today' }),
       h('div', { class: 'frow' }, h('span', { class: 'nt', text: next.text }),
-        h('button', { class: 'btn fixed', type: 'button', onclick: e => { pop(e.currentTarget); buzz(12); SOUND.tick(); next.doneAt = Date.now(); commit(); toast('Done: ' + next.text, () => { next.doneAt = null; commit(); }); } }, 'Done'))));
+        h('button', { class: 'btn fixed', type: 'button', onclick: e => { pop(e.currentTarget); buzz(12); SOUND.tick(); next.doneAt = Date.now(); spawnNext(next); commit(); toast('Done: ' + next.text, () => { next.doneAt = null; unspawn(next); commit(); }); } }, 'Done'))));
 }
 // Call mode: whether they're open, one tap to call, what to have ready.
 function callBlock(m, k, now) {
@@ -290,6 +293,7 @@ function makeMust(it, day, sure) {
     MUST_EXTRA.concat('readyDone', 'remindAt').forEach(f => delete m[f]);
     Object.assign(m, { text: it.text, why: it.value && /[$\d]/.test(it.value) ? it.value : '' });
   } else S.musts.push({ day: k, text: it.text, why: it.value && /[$\d]/.test(it.value) ? it.value : '', doneAt: null, setAt: Date.now() });
+  spawnNext(it);   // a repeating item carries on after this one becomes the must
   S.items = S.items.filter(x => x !== it);
   UI.editMust = false; buzz(10); commit(); toTop();
   return true;
@@ -395,12 +399,12 @@ function openPlan() {
           else S.musts.push({ day: t2, text: mt, why: why.value.trim(), doneAt: null, setAt: Date.now() });
           if (m && !m.doneAt && m.text === mt) { m.movedTo = t2; Object.assign(mustFor(t2), extrasOf(m)); }
           const fromItem = left.find(i => i.text === mt);
-          if (fromItem) S.items = S.items.filter(x => x !== fromItem);
+          if (fromItem) { spawnNext(fromItem); S.items = S.items.filter(x => x !== fromItem); }
         }
         left.forEach(it => {
           const pile = P.piles[it.id] || 'keep';
           if (pile === 'later') it.list = 'coming';
-          if (pile === 'drop') S.items = S.items.filter(x => x !== it);
+          if (pile === 'drop') { spawnNext(it); S.items = S.items.filter(x => x !== it); }   // a repeating one skips to its next date
         });
         text.value = why.value = '';
         commit(); closeSheet(); toast(mt ? 'Tomorrow is planned.' : 'Saved.');
@@ -433,33 +437,48 @@ function addForm(list) {
     const again = document.querySelector('[data-keep="add-' + list + '"]'); if (again) again.focus({ preventScroll: true });
   } }, t, d && h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'When' }), d), v, h('button', { class: 'btn primary', type: 'submit' }, 'Add'));
 }
+// The label: its time on Today (waiting, or come), else its date, else its note. A repeating item has a small loop mark.
 function itemRow(it) {
-  const label = it.date ? dateLabel(it.date) : it.value;
+  const ts = it.list === 'today' && !it.doneAt ? itemTs(it) : null;
+  const label = ts != null ? time12(ts) : it.date ? dateLabel(it.date) : it.value;
+  const cls = ts != null ? (ts <= Date.now() ? ' due' : ' wait') : it.date && it.date < today() ? ' past' : '';
   return h('div', null,
     h('div', { class: 'item' + (it.doneAt ? ' done' : '') },
       h('button', { class: 'ck' + (it.doneAt ? ' on' : ''), type: 'button', 'aria-label': it.doneAt ? 'Mark not done' : 'Mark done',
-        onclick: e => { if (it.doneAt) { it.doneAt = null; commit(); } else tickAway(e.currentTarget, () => { it.doneAt = Date.now(); }); } }, h('span')),
+        onclick: e => { if (it.doneAt) { it.doneAt = null; unspawn(it); commit(); } else tickAway(e.currentTarget, () => { it.doneAt = Date.now(); spawnNext(it); }); } }, h('span')),
       h('button', { class: 'txt', type: 'button', onclick: () => openItem(it) }, it.text),
-      label && h('span', { class: 'val' + (it.date && it.date < today() ? ' past' : ''), text: label })));
+      isRepeat(it.repeat) && h('span', { class: 'rp', role: 'img', 'aria-label': repeatLabel(it) }, repIcon()),
+      label && h('span', { class: 'val' + cls, text: label })));
 }
 // Tap an item: edit it, date it, make it the must, add it to your calendar.
 function openItem(it) {
-  const ui = UI.item = { list: it.list };
+  const ui = UI.item = { list: it.list, repeat: isRepeat(it.repeat) ? it.repeat : '' };
   formSheet('item', 'Edit item', () => {
     const t = field({ 'data-keep': 'it-text', value: it.text, maxlength: 140, 'aria-label': 'What' });
     const v = field({ 'data-keep': 'it-val', value: it.value || '', placeholder: 'optional', maxlength: 24, 'aria-label': 'Short note' });
     const d = field({ 'data-keep': 'it-date', type: 'date', value: it.date || '', 'aria-label': 'Date (optional)' });
+    const tm = field({ 'data-keep': 'it-time', type: 'time', value: it.time || '', 'aria-label': 'At (optional)' });
     const keep = () => {
       if (t.value.trim()) it.text = t.value.trim().slice(0, 140);
       it.value = v.value.trim().slice(0, 24);
+      const was = it.date;
       it.date = d.value || undefined;
       it.list = it.date && it.date > today() ? 'coming' : ui.list;
+      if (isHHMM(tm.value)) it.time = tm.value; else delete it.time;
+      if (ui.repeat) {
+        it.repeat = ui.repeat;
+        // monthly keeps its day of the month (the 31st stays the 31st after a short month) until you change the date
+        if (ui.repeat === 'monthly' && (!it.anchor || it.date !== was)) it.anchor = dayOfMonth(it.date || today());
+        if (ui.repeat !== 'monthly') delete it.anchor;
+      } else { delete it.repeat; delete it.anchor; }
     };
     return h('div', { class: 'form' },
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'What' }), t),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'When' }), d),
+      h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'At' }), tm),
       h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Note' }), v),
       seg([{ v: 'today', l: 'Today' }, { v: 'coming', l: 'Coming up' }], ui.list, x => { ui.list = x; refresh(); }),
+      seg(REPEATS, ui.repeat, x => { ui.repeat = x; refresh(); }, 'rep'),
       h('button', { class: 'btn primary wide', type: 'button', onclick: () => { keep(); commit(); closeSheet(); } }, 'Save'),
       h('div', { class: 'row-btns' },
         !it.doneAt && h('button', { class: 'btn', type: 'button', onclick: () => { keep(); closeSheet(); setTimeout(() => makeMust(it), 120); } }, 'Make it the must'),
@@ -512,7 +531,7 @@ function doneSection() {
   return h('section', { class: 'card listsec muted' },
     h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Done' })),
     h('div', { class: 'list' }, items.map(it => h('div', { class: 'item done' },
-      h('button', { class: 'ck on', type: 'button', 'aria-label': 'Mark not done', onclick: () => { it.doneAt = null; commit(); } }, h('span')),
+      h('button', { class: 'ck on', type: 'button', 'aria-label': 'Mark not done', onclick: () => { it.doneAt = null; unspawn(it); commit(); } }, h('span')),
       h('span', { class: 'txt' }, it.text),
       h('span', { class: 'val', text: it.undated ? '' : shortDay(dayKey(it.doneAt)) })))));
 }

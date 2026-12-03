@@ -17,6 +17,7 @@ Home is the hub. Every other page opens from it and has "← Nudge" to go back (
 | **Health** | Last night's sleep | Sleep fixes, movement |
 | **Stuck** | The current CBT step | Only the current step |
 | **Balance** | The balance, then goals | Money in and out, savings, goals, streams, game shelf |
+| **Auto** | Repeating items, then on/off for must roll-over and the dose reminder, and refill warning days | Its own settings only; Home shows what's due in a small Now card |
 
 Not in the local app, because they ran on Claude: Null, the weekly usage bar, and the "← Chat" link. Check-in and food logging are left out on purpose.
 
@@ -36,6 +37,7 @@ Not in the local app, because they ran on Claude: Null, the weekly usage bar, an
 | `pages/more.js` | Backup: save, share, restore, storage. |
 | `pages/notes.js` | Patch notes: tap the version next to the title on Home. |
 | `pages/claude.js` | Send to Claude: the update you paste into your ADHD project. |
+| `pages/auto.js` | Auto: repeating items, times on items, must roll-over, dose reminder, and its page. Runs only while Nudge is open. |
 | `tests/` | Automated checks. Run `bash tests/run.sh`. |
 | `manifest.webmanifest`, `sw.js`, `icons/`, `fonts/` | Let it install and open offline. Fonts are IBM Plex (OFL licence in `fonts/OFL.txt`). |
 
