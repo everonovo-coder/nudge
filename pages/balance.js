@@ -233,6 +233,7 @@ function moneyHistory(st) {
   st.es.forEach(e => { const k = entryDay(e); (byDay[k] = byDay[k] || []).push(e); });
   const firsts = Object.keys(byDay);
   if (st.start) firsts.push(keyOf(new Date(st.start.setAt)));
+  const cardFrom = cardFirstDay(); if (cardFrom) firsts.push(cardFrom > t ? t : cardFrom);
   if (!firsts.length) return null;
   const first = firsts.sort()[0];
   const monthly = (fromKey(t) - fromKey(first)) / 864e5 > 16 * 7;
@@ -250,12 +251,15 @@ function moneyHistory(st) {
     endOf[k] = cents(v);
     (byDay[k] || []).forEach(e => { v -= spendDelta(e); });
   }
+  // What you owed on the card at the end of each day, when there's a card with anything on it.
+  let owedOf = CARD() ? cardOwedByDay(lineFrom) : null;
+  if (owedOf && !Object.values(owedOf).some(v => v !== 0)) owedOf = null;
   buckets.forEach(b => {
     const es = st.es.filter(e => { const k = entryDay(e); return k >= b.from && k < b.to; });
     const lastDay = addDays(b.to, -1) < t ? addDays(b.to, -1) : t;
-    Object.assign(b, { tin: cents(sum(es.filter(isIn), entryAmt)), tout: cents(sum(es.filter(e => e.dir === 'out'), entryAmt)), lastDay, end: lastDay in endOf ? endOf[lastDay] : null, now: b.from <= t && t < b.to });
+    Object.assign(b, { tin: cents(sum(es.filter(isIn), entryAmt)), tout: cents(sum(es.filter(e => e.dir === 'out'), entryAmt)), lastDay, end: lastDay in endOf ? endOf[lastDay] : null, owed: owedOf && lastDay in owedOf ? owedOf[lastDay] : null, now: b.from <= t && t < b.to });
   });
-  return { buckets, monthly, from, lineFrom, endOf, t };
+  return { buckets, monthly, from, lineFrom, endOf, owedOf, t };
 }
 
 // A clean axis: the smallest step of 1, 2, 2.5 or 5 times a power of ten that covers lo to hi in at most n steps.
@@ -273,13 +277,13 @@ function colPath(x, w, y0, y1) {
 
 function trendBlock(st, hst) {
   if (!hst) return empty('Log money or set your balance, and your history shows here.');
-  const { buckets, monthly, from, lineFrom, endOf, t } = hst;
+  const { buckets, monthly, from, lineFrom, endOf, owedOf, t } = hst;
   const goals = cents(sum(M().goals, tax));
   const picked = buckets.find(b => b.from === UI.pick.money) || null;
   const cur = picked || buckets[buckets.length - 1];
 
   // Spendable panel: one axis from the lowest value (or zero) to the highest, with all goals on it.
-  const vals = Object.values(endOf).concat(goals > 0 ? [goals] : [], 0);
+  const vals = Object.values(endOf).concat(goals > 0 ? [goals] : [], owedOf ? Object.values(owedOf) : [], 0);
   const A = niceScale(Math.min(...vals), Math.max(...vals, 1), 5), topA = A.top, botA = A.bot;
   const ticksA = []; for (let v = botA; v <= topA + 1e-9; v += A.s) ticksA.push(v);
   // Money in and out panel: in above the zero line, out below it, on one scale.
@@ -308,10 +312,15 @@ function trendBlock(st, hst) {
   // Spendable: a step line through each day's end, a soft wash down to zero, and all goals as a dashed line.
   let d = 'M' + xd(lineFrom) + ' ' + yA(endOf[lineFrom]);
   for (let k = lineFrom; k <= t; k = addDays(k, 1)) d += 'V' + yA(endOf[k]) + 'H' + xEnd(k);
+  // What you owe on the card: a second step line in the money-out colour, no wash.
+  let dOwed = null;
+  if (owedOf) { dOwed = 'M' + xd(lineFrom) + ' ' + yA(owedOf[lineFrom]); for (let k = lineFrom; k <= t; k = addDays(k, 1)) dOwed += 'V' + yA(owedOf[k]) + 'H' + xEnd(k); }
   const gA = [band(HA), grid(ticksA, labA, yA),
     goals > 0 && sv('line', { x1: L, x2: W, y1: yA(goals), y2: yA(goals), stroke: 'var(--fg2)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7 }),
     sv('path', { class: 'wash', d: d + 'V' + yA(0) + 'H' + xd(lineFrom) + 'Z', fill: 'var(--accent)', opacity: 0.1 }),
     sv('path', { class: 'draw', pathLength: 1, d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    dOwed && sv('path', { class: 'draw owed', pathLength: 1, d: dOwed, fill: 'none', stroke: 'var(--out)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }),
+    dOwed && cur.owed != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.owed), r: 4.5, fill: 'var(--out)', stroke: 'var(--bg)', 'stroke-width': 2 }),
     cur.end != null && sv('circle', { cx: xEnd(cur.lastDay), cy: yA(cur.end), r: 4.5, fill: 'var(--accent)', stroke: 'var(--bg)', 'stroke-width': 2 }),
     taps(HA)];
   // In and out: a column up for money in and one down for money out in each period, then the period labels,
@@ -336,8 +345,9 @@ function trendBlock(st, hst) {
   return h('div', { class: 'blk', style: 'gap:8px' },
     h('div', { class: 'legend' },
       h('span', null, h('i', { class: 'lk' }), 'Spendable'),
+      owedOf && h('span', null, h('i', { class: 'lk', style: 'background:var(--out)' }), 'Owed on card'),
       goals > 0 && h('span', null, h('i', { class: 'lk dash' }), 'All goals ' + money(goals))),
-    chart(gA, HA, 'Spendable each day since ' + shortMD(lineFrom) + (goals > 0 ? ', against all goals of ' + money(goals) : '') + '.'),
+    chart(gA, HA, 'Spendable each day since ' + shortMD(lineFrom) + (owedOf ? ', and what you owed on the card' : '') + (goals > 0 ? ', against all goals of ' + money(goals) : '') + '.'),
     flows && h('div', { class: 'legend', style: 'margin-top:6px' },
       h('span', null, h('i', { style: 'background:var(--accent)' }), 'In'),
       h('span', null, h('i', { style: 'background:var(--out)' }), 'Out')),
@@ -347,7 +357,8 @@ function trendBlock(st, hst) {
       h('p', { class: 'readout' },
         'In ', h('b', { text: (cur.tin ? '+' : '') + money(cur.tin) }),
         ' · Out ', h('b', { text: (cur.tout ? '−' : '') + money(cur.tout) }),
-        cur.end != null && [' · Spendable ', h('b', { text: money(cur.end) })])),
+        cur.end != null && [' · Spendable ', h('b', { text: money(cur.end) })],
+        cur.owed != null && [' · Card ', h('b', { class: 'out', text: money(cur.owed) })])),
     null);
 }
 

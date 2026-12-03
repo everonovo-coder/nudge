@@ -29,9 +29,11 @@ function nextOnDay(k, day) {
 
 // What you owe, what's left of the limit, and what's due from the last statement.
 // Like the balance: the amount set by hand plus everything logged after that moment.
+// The entries that count: those logged after what you owe was last set by hand.
+const cardLive = c => c.entries.filter(e => !c.start || (e.createdAt || 0) > c.start.setAt);
 function cardState() {
   const c = CARD(); if (!c) return null;
-  const start = c.start, live = c.entries.filter(e => !start || (e.createdAt || 0) > start.setAt);
+  const start = c.start, live = cardLive(c);
   const owed = cents((start ? start.amount : 0) + sum(live, cardEffect));
   const limit = c.limit > 0 ? c.limit : null;
   const st = { owed, limit, avail: limit ? cents(limit - owed) : null, used: limit ? owed / limit * 100 : null, due: null };
@@ -45,6 +47,24 @@ function cardState() {
     st.due = { statement, amt, by, late: amt > 0 && t > by, days: Math.round((fromKey(by) - fromKey(t)) / 864e5), next: nextOnDay(last, c.stDay) };
   }
   return st;
+}
+
+// For Over time: the first day there's anything to show, and what you owed at the end of each day
+// from then to today, worked back from today's figure (so an amount set by hand was already owed).
+function cardFirstDay() {
+  const c = CARD(); if (!c) return null;
+  const days = cardLive(c).map(entryDay); if (c.start) days.push(keyOf(new Date(c.start.setAt)));
+  return days.length ? days.sort()[0] : null;
+}
+function cardOwedByDay(from) {
+  const c = CARD(); if (!c) return null;
+  const byDay = {}; cardLive(c).forEach(e => { const k = entryDay(e); (byDay[k] = byDay[k] || []).push(e); });
+  const out = {};
+  for (let k = todayCal(), v = cardState().owed; k >= from; k = addDays(k, -1)) {
+    out[k] = cents(v);
+    (byDay[k] || []).forEach(e => { v -= cardEffect(e); });
+  }
+  return out;
 }
 
 /* ── The card on Balance ─────────────────────────────────── */

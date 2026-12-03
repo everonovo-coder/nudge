@@ -100,6 +100,25 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   await p.screenshot({ path: OUT + '/balance-card.png', fullPage: true });
   await p.context().close();
 
+  // Over time: what you owed on the card each day, as a second line on the spendable chart.
+  p = await open(Object.assign({}, MONEY, { card: JSON.parse(JSON.stringify(CARD)) }));
+  const ot = p.locator('section.blk', { has: p.locator('.sec .sl', { hasText: 'Over time' }) });
+  const O = await p.evaluate(() => { const x = moneyHistory(moneyState()); return { o: x.owedOf, b: x.buckets.map(b => [b.from, b.owed]) }; });
+  ok('owed each day: nothing, then $50 from Nov 3, then $70 from Nov 20', O.o['2026-11-02'] === 0 && O.o['2026-11-03'] === 50 && O.o['2026-11-19'] === 50 && O.o['2026-11-20'] === 70 && O.o['2026-12-02'] === 70, JSON.stringify(O.b));
+  ok('a second line and a legend entry for it', (await ot.locator('svg.chart path.owed').count()) === 1 && (await ot.locator('.legend').first().textContent()).includes('Owed on card'));
+  let ro = (await ot.locator('.tread > *').allTextContents()).join(' ');
+  ok('readout shows what’s owed on the card', ro.endsWith('· Card $70'), ro);
+  await ot.locator('svg.chart').first().locator('rect[style*="cursor"]').nth(1).click(); await p.waitForTimeout(200);
+  ro = (await ot.locator('.tread > *').allTextContents()).join(' ');
+  ok('tap a week: owed at its end', ro.startsWith('Week of Nov 2') && ro.endsWith('· Card $50'), ro);
+  s = await stray(p); ok('Over time with a card: nothing sideways, no stray words', !s.over && !s.words, JSON.stringify(s));
+  await p.screenshot({ path: OUT + '/balance-card-over-time.png', fullPage: true });
+  await p.context().close();
+  // A card with nothing ever owed draws no extra line.
+  p = await open(Object.assign({}, MONEY, { card: { limit: 500, stDay: null, dueDay: 30, start: null, entries: [] } }));
+  ok('nothing owed: no card line', (await p.locator('svg.chart path.owed').count()) === 0 && !(await p.locator('.legend').first().textContent()).includes('Owed'));
+  await p.context().close();
+
   // Paid from somewhere else: nothing on Balance.
   p = await open(Object.assign({}, MONEY, { card: JSON.parse(JSON.stringify(CARD)) }));
   await hero(p).locator('button', { hasText: 'Pay' }).click(); await p.waitForTimeout(150);

@@ -5,6 +5,9 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.17.1', date: 'Dec 2', items: [
+    'Balance, Over time: what you owe on the credit card is a second line on the spendable chart, with its amount in the readout.',
+  ] },
   { v: '5.17', date: 'Dec 2', items: [
     'Balance has a credit card. Set your limit, statement day and due day, then log purchases and refunds on it.',
     'The card shows what you owe, what’s left of your limit, and what’s due from the last statement and by when.',
