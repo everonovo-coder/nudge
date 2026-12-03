@@ -5,6 +5,11 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.19', date: 'Dec 3', items: [
+    'Credit card: Safe to spend. It’s the lower of what your balance could still pay off after what you owe, and what’s left of your own monthly limit.',
+    'Set a monthly limit in Card settings (optional). Once there’s a statement day, the month runs from statement to statement.',
+    'The purchase sheet shows what’s safe to spend, and a purchase over it says by how much. Nothing is blocked.',
+  ] },
   { v: '5.18.2', date: 'Dec 3', items: [
     'Balance: the credit card is plainer and its number smaller, so it reads as separate from your balance.',
     'Card activity sits right under the card instead of near the bottom.',

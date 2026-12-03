@@ -49,7 +49,7 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   let t = await text(p);
   ok('a purchase: $35 owed, $765 left of $800', t.includes('$35owed') && t.includes('$765 left of $800 limit'), t);
   ok('bought after the last statement: nothing due yet, next statement Dec 5', t.includes('Nothing due') && t.includes('Next statement Dec 5'), t);
-  ok('spendable after paying it off', t.includes('Spendable after paying $265'), t);
+  ok('no monthly limit: safe to spend is what the balance could pay off', t.includes('Safe to spend $265') && t.includes('Your balance could pay off $265 more') && !t.includes('Monthly limit'), t);
   ok('the balance itself is unchanged by a purchase', (await p.evaluate(() => moneyState().bal)) === 300);
   await p.locator('button.sec', { hasText: 'Card activity' }).click(); await p.waitForTimeout(150);
   ok('Card activity sits right under the card, above Goals', (await p.locator('section.blk > .sec .sl').allTextContents()).slice(0, 2).join() === 'Card activity,Goals');
@@ -120,6 +120,40 @@ const MONEY = { start: { amount: 300, setAt: ET('2026-11-01T09:00') }, savTarget
   // A card with nothing ever owed draws no extra line.
   p = await open(Object.assign({}, MONEY, { card: { limit: 500, stDay: null, dueDay: 30, start: null, entries: [] } }));
   ok('nothing owed: no card line', (await p.locator('svg.chart path.owed').count()) === 0 && !(await p.locator('.legend').first().textContent()).includes('Owed'));
+  await p.context().close();
+
+  // Safe to spend with your own monthly limit: the lower of what's left of it and what the balance could pay off.
+  const BUD = (extra, bal) => Object.assign({}, MONEY, { start: { amount: bal, setAt: ET('2026-11-01T09:00') }, card: Object.assign({ limit: 1000, budget: 100, stDay: null, dueDay: 30, start: null, entries: [C('2026-11-28', 'buy', 20, 'Lunch'), C('2026-12-01', 'buy', 30, 'Shoes')] }, extra) });
+  p = await open(BUD({}, 300));
+  t = await text(p);
+  ok('calendar month: only this month’s purchases count against the limit', t.includes('Safe to spend $70') && t.includes('Monthly limit: $70 of $100 left') && t.includes('Your balance could pay off $250 more'), t);
+  await hero(p).locator('button', { hasText: '+ Purchase' }).click(); await p.waitForTimeout(150);
+  ok('the purchase sheet shows what’s safe to spend', (await p.locator('#sheet').textContent()).includes('Safe to spend $70'));
+  await p.fill('[data-keep="cl-amt"]', '90'); await sheetBtn(p, 'Add purchase').click(); await p.waitForTimeout(200);
+  ok('a purchase over it says by how much, and still goes on the card', (await p.locator('#toast').textContent()).includes('$20 more than was safe to spend') && (await saved(p)).card.entries.length === 3);
+  t = await text(p);
+  ok('over the monthly limit: nothing safe to spend', t.includes('Nothing safe to spend right now') && t.includes('Monthly limit: $20 over $100'), t);
+  await p.context().close();
+  p = await open(BUD({ stDay: 10 }, 300));
+  t = await text(p);
+  ok('with a statement day, the month is the statement period', t.includes('Safe to spend $50') && t.includes('Monthly limit: $50 of $100 left until Dec 10'), t);
+  await p.context().close();
+  p = await open(BUD({}, 60));
+  t = await text(p);
+  ok('a low balance holds it down below the monthly limit', t.includes('Safe to spend $10') && t.includes('Your balance could pay off $10 more'), t);
+  await p.context().close();
+  p = await open(BUD({}, 40));
+  t = await text(p);
+  ok('owing more than the balance: nothing safe, and by how much it’s short', t.includes('Nothing safe to spend right now') && t.includes('Your balance is $10 short of what you owe'), t);
+  // Set and clear the monthly limit in Card settings.
+  await hero(p).locator('button', { hasText: 'Card settings' }).click(); await p.waitForTimeout(150);
+  ok('settings show the monthly limit', (await p.inputValue('[data-keep="c-bud"]')) === '100');
+  await p.fill('[data-keep="c-bud"]', ''); await sheetBtn(p, 'Save').click(); await p.waitForTimeout(250);
+  ok('emptying it removes the monthly limit', (await saved(p)).card.budget === null && !(await text(p)).includes('Monthly limit'));
+  s = await stray(p); ok('safe to spend at 384 px: nothing sideways, no stray words', !s.over && !s.words, JSON.stringify(s));
+  await p.context().close();
+  p = await open(BUD({}, 300), 360);
+  s = await stray(p); ok('safe to spend at 360 px: nothing sideways, no stray words', !s.over && !s.words, JSON.stringify(s));
   await p.context().close();
 
   // Paid from somewhere else: nothing on Balance.

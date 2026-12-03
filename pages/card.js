@@ -3,7 +3,7 @@
    CREDIT CARD: a second card on Balance. Purchases add to what you owe;
    a payment takes it off, and can come out of your balance in the same tap.
    Saved as S.money.card (null until you set one up):
-   { limit, stDay, dueDay, start: { amount, setAt } | null,
+   { limit, budget, stDay, dueDay, start: { amount, setAt } | null,   (budget: your own monthly limit, or null)
      entries: [{ id, date, kind: 'buy'|'refund'|'pay', amount, note, createdAt, bal? }] }
    A payment taken from Balance is also a Money out entry there; the two point at each other
    (pay.bal is the Balance entry's id, that entry's card is the payment's id).
@@ -67,6 +67,22 @@ function cardOwedByDay(from) {
   return out;
 }
 
+// Safe to spend on the card: the lower of what's left of your monthly limit (if you set one)
+// and what your balance could still pay off after what you already owe. Never below zero.
+// The month is your statement period once there's a statement day, the calendar month until then.
+function cardSafe() {
+  const c = CARD(); if (!c) return null;
+  const owed = cardState().owed, payable = cents(moneyState().spendable - owed), t = todayCal();
+  let budget = null;
+  if (c.budget > 0) {
+    const last = c.stDay ? lastOnDay(t, c.stDay) : null;
+    const from = last ? addDays(last, 1) : t.slice(0, 8) + '01';
+    const spent = cents(Math.max(0, sum(c.entries.filter(e => e.kind !== 'pay' && entryDay(e) >= from), cardEffect)));
+    budget = { amount: c.budget, spent, left: cents(c.budget - spent), until: last ? nextOnDay(last, c.stDay) : null };
+  }
+  return { safe: cents(Math.max(0, budget ? Math.min(budget.left, payable) : payable)), payable, budget };
+}
+
 /* ── The card on Balance ─────────────────────────────────── */
 function cardHero(bst) {
   const cs = cardState();
@@ -82,17 +98,18 @@ function cardHero(bst) {
     else if (due.amt > 0) dueLine = h('p', { class: 'cov ' + (due.days <= 3 ? 'low' : 'tight'), text: money(due.amt) + ' due ' + (due.days === 0 ? 'today' : due.days === 1 ? 'tomorrow' : 'by ' + fmtDate(due.by)) });
     else dueLine = h('p', { class: 'cov ok', text: due.statement > 0 ? 'Statement paid' : 'Nothing due' });
   }
-  const after = cents(bst.spendable - owed);
+  const sf = cardSafe(), bg = sf.budget;
   return hud('quiet cc',
     h('div', { class: 'qhead' }, h('span', { class: 'k', text: 'Credit card' }),
       h('button', { class: 'link acc', type: 'button', style: 'min-height:32px;padding:0', onclick: () => formSheet('card', 'Card settings', cardSettingsForm) }, 'Card settings')),
     h('p', { class: 'big' }, countNum(owed, 'money'), h('small', { text: 'owed' })),
     dueLine,
+    h('p', { class: 'cov safe ' + (sf.safe > 0 ? 'ok' : 'low'), text: sf.safe > 0 ? 'Safe to spend ' + money(sf.safe) : 'Nothing safe to spend right now' }),
+    bg && h('p', { class: 'small', text: 'Monthly limit: ' + (bg.left < 0 ? money(-bg.left) + ' over ' + money(bg.amount) : money(bg.left) + ' of ' + money(bg.amount) + ' left') + (bg.until ? ' until ' + fmtDate(bg.until) : '') }),
+    h('p', { class: 'small', text: sf.payable >= 0 ? 'Your balance could pay off ' + money(sf.payable) + ' more' : 'Your balance is ' + money(-sf.payable) + ' short of what you owe' }),
     limit && [h('div', { class: 'bar', role: 'img', 'aria-label': Math.round(used) + '% of the limit used' }, h('i', { style: 'width:' + clamp(used, 0, 100) + '%' + (useCls === 'ok' ? '' : ';background:' + (useCls === 'low' ? 'var(--warn)' : 'var(--out)')) })),
       h('p', { class: 'small', text: (avail < 0 ? money(-avail) + ' over the ' : money(avail) + ' left of ') + money(limit) + ' limit' })],
-    h('div', { class: 'savline' },
-      due && h('span', { text: 'Next statement ' + fmtDate(due.next) }),
-      owed > 0 && h('span', { text: 'Spendable after paying ' + money(after) })),
+    due && h('p', { class: 'small', text: 'Next statement ' + fmtDate(due.next) }),
     h('div', { class: 'row-btns hlog' },
       h('button', { class: 'btn', type: 'button', onclick: () => openCardLog('buy') }, '+ Purchase'),
       h('button', { class: 'btn', type: 'button', onclick: openPay }, 'Pay')));
@@ -102,25 +119,28 @@ function cardHero(bst) {
 function cardSettingsForm() {
   const c = CARD();
   const limit = field({ 'data-keep': 'c-limit', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: c && c.limit ? c.limit : '', placeholder: '$', 'aria-label': 'Credit limit' });
+  const bud = field({ 'data-keep': 'c-bud', type: 'number', inputmode: 'decimal', step: 'any', min: 0, value: c && c.budget ? c.budget : '', placeholder: 'optional', 'aria-label': 'Your own monthly limit' });
   const st = field({ 'data-keep': 'c-st', type: 'number', inputmode: 'numeric', min: 1, max: 31, value: c && c.stDay ? c.stDay : '', placeholder: 'day', 'aria-label': 'Statement day of the month' });
   const dd = field({ 'data-keep': 'c-due', type: 'number', inputmode: 'numeric', min: 1, max: 31, value: c && c.dueDay ? c.dueDay : '', placeholder: 'day', 'aria-label': 'Payment due day of the month' });
   const owed = field({ 'data-keep': 'c-owed', type: 'number', inputmode: 'decimal', step: 'any', placeholder: c ? 'leave empty to keep ' + money(cardState().owed) : '$0', 'aria-label': 'What you owe now' });
   const day = x => { const n = parseInt(x.value, 10); return n >= 1 && n <= 31 ? n : null; };
   const saveIt = () => {
-    const l = amount(limit.value), o = amount(owed.value);
+    const l = amount(limit.value), o = amount(owed.value), bv = amount(bud.value);
     if (st.value && !day(st)) { st.focus(); return; }
     if (dd.value && !day(dd)) { dd.focus(); return; }
     const was = c ? JSON.parse(JSON.stringify(c)) : null;
     const next = c || { limit: null, stDay: null, dueDay: null, start: null, entries: [] };
-    Object.assign(next, { limit: l > 0 ? l : null, stDay: day(st), dueDay: day(dd) });
+    Object.assign(next, { limit: l > 0 ? l : null, budget: bv > 0 ? bv : null, stDay: day(st), dueDay: day(dd) });
     if (isFinite(o)) next.start = { amount: o, setAt: Date.now() };
     M().card = next;
-    [limit, st, dd, owed].forEach(x => { x.value = ''; x.dataset.fresh = '1'; });
+    [limit, bud, st, dd, owed].forEach(x => { x.value = ''; x.dataset.fresh = '1'; });
     commit(); closeSheet();
     toast(c ? 'Card saved.' : 'Card set up.', () => { if (was) Object.assign(M().card, was); else M().card = null; commit(); });
   };
   return h('div', { class: 'form' },
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Limit' }), limit),
+    h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Monthly limit' }), bud),
+    h('p', { class: 'small', text: 'Your own cap on card spending. Safe to spend never goes over it, or over what your balance could pay off.' }),
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Statement day' }), st),
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Due day' }), dd),
     h('p', { class: 'small', text: 'Both days of the month are on your statement.' }),
@@ -137,12 +157,13 @@ function openCardLog(kind) {
   formSheet('cardlog', 'Card', cardLogForm);
 }
 function cardLogForm() {
-  const U = UI.card;
+  const U = UI.card, safeNow = cardSafe().safe;
   const amt = field({ 'data-keep': 'cl-amt', type: 'number', inputmode: 'decimal', step: 'any', min: 0, placeholder: '$', 'aria-label': 'Amount' });
   const note = field({ 'data-keep': 'cl-note', placeholder: U.kind === 'buy' ? 'What for? (optional)' : 'optional', maxlength: 80, 'aria-label': 'Note' });
   const date = field({ 'data-keep': 'cl-date', type: 'date', value: todayCal(), 'aria-label': 'Date' });
   return h('div', { class: 'form' },
     seg([{ v: 'buy', l: 'Purchase' }, { v: 'refund', l: 'Refund' }], U.kind, v => { U.kind = v; renderSheet(); }),
+    U.kind === 'buy' && h('p', { class: 'small', text: safeNow > 0 ? 'Safe to spend ' + money(safeNow) : 'Nothing safe to spend right now' }),
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Amount' }), amt),
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Note' }), note),
     h('div', { class: 'frow' }, h('span', { class: 'lbl fixed', text: 'Date' }), date),
@@ -151,8 +172,8 @@ function cardLogForm() {
       const e = { id: uid(), date: date.value || todayCal(), kind: U.kind, amount: v, note: note.value.trim(), createdAt: Date.now() };
       CARD().entries.push(e);
       amt.value = note.value = ''; closeSheet(); commit(); buzz(15);
-      const cs = cardState(), over = cs.avail != null && cs.avail < 0 && e.kind === 'buy';
-      toast((e.kind === 'buy' ? 'On the card: ' : 'Refund: ') + money(v) + (over ? ' · over the limit by ' + money(-cs.avail) : ''), () => { removeCardEntry(e, true); });
+      const cs = cardState(), over = cs.avail != null && cs.avail < 0 && e.kind === 'buy', past = e.kind === 'buy' && v > safeNow;
+      toast((e.kind === 'buy' ? 'On the card: ' : 'Refund: ') + money(v) + (over ? ' · over the limit by ' + money(-cs.avail) : past ? ' · ' + money(cents(v - safeNow)) + ' more than was safe to spend' : ''), () => { removeCardEntry(e, true); });
     } }, U.kind === 'buy' ? 'Add purchase' : 'Add refund'));
 }
 
