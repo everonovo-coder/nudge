@@ -601,9 +601,9 @@ PAGES.shelf = {
           h('div', { class: 'hcell' }, h('span', { class: 'v num', text: lt ? '$' + r5(lt * 0.47) + '–' + r5(lt * 0.63) : '$0' }), h('span', { class: 'k', text: 'left, as one bundle' }))),
         h('div', { class: 'row-btns', style: 'justify-content:space-between' },
           h('button', { class: 'pill' + (M().shelfPaused ? '' : ' Sell'), type: 'button', onclick: () => { M().shelfPaused = !M().shelfPaused; commit(); } }, M().shelfPaused ? 'Sale paused' : 'Sale on'),
-          h('span', { class: 'small', text: rows.length + ' games · $' + sum(rows, g => g.val || 0) }))),
+          h('span', { class: 'small', text: nOf(rows.length, 'game') + ' · $' + sum(rows, g => g.val || 0) }))),
       h('div', { class: 'chips' }, ['all', 'Sell', 'Keep', 'Sold'].concat(plats.filter(p => games.some(g => g.plat === p))).map(f =>
-        chip(f === 'all' ? 'All' : f, () => { F.filter = f; render(); }, { cls: F.filter === f ? 'acc' : null }))),
+        chip(f === 'all' ? 'All' : f, () => { F.filter = f; render(); }, { cls: F.filter === f ? 'on' : null }))),
       h('div', { class: 'frow' }, h('span', { class: 'lbl', text: 'Sort' }), seg([{ v: 'title', l: 'Title' }, { v: 'value', l: 'Value' }], F.sort, v => { F.sort = v; render(); })),
       rows.length ? h('table', { class: 'games' }, h('tbody', null, rows.map(gameRow))) : empty(games.length ? 'No games match this filter.' : 'Add your games below.'),
       sec('g-add', 'Add a game', () => addGameForm(plats), { open: true }),

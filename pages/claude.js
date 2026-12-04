@@ -69,13 +69,13 @@ function openClaude() {
         h('button', { class: 'btn' + (url ? '' : ' primary'), type: 'button', onclick: () => copyText(text) }, 'Copy'),
         navigator.share && h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ text, title: 'Nudge update' }).catch(() => {}) }, 'Share…')),
       h('div', { class: 'sumtext', text }),
-      sec('c-link', url ? 'Project link · saved' : 'Project link', () => h('div', { class: 'form' },
+      sec('c-link', 'Project link', () => h('div', { class: 'form' },
         f, h('div', { class: 'row-btns' },
           h('button', { class: 'btn', type: 'button', onclick: () => {
             const v = f.value.trim();
             if (!/^https:\/\/claude\.ai\/\S+$/.test(v)) { toast('Paste a claude.ai link.'); return; }
             S.notes.projectUrl = v; f.value = ''; commit(); toast('Saved.');
           } }, 'Save link'),
-          url && h('button', { class: 'btn ghost', type: 'button', onclick: () => { delete S.notes.projectUrl; commit(); toast('Removed.'); } }, 'Remove'))), { open: !url }));
+          url && h('button', { class: 'btn ghost', type: 'button', onclick: () => { delete S.notes.projectUrl; commit(); toast('Removed.'); } }, 'Remove'))), { open: !url, right: url ? 'saved' : '' }));
   });
 }

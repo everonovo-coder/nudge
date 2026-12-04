@@ -563,7 +563,7 @@ PAGES.status = {
         h('div', { class: 'bar' }, h('i', { style: 'width:' + pct.toFixed(1) + '%' })),
         h('p', { class: 'small', text: (x.xp - L.lo) + ' / ' + (L.hi - L.lo) + ' XP toward Level ' + (L.n + 1) + ' \u00b7 ' + x.done.length + (x.done.length === 1 ? ' must' : ' musts') + ' done' })),
       h('section', { class: 'card list-card' }, h('div', { class: 'list' },
-        logRow('Days', 'Days with Nudge', String(days)))),
+        logRow('Since', dayLabel(dayKey(S.created)), nOf(days, 'day')))),
       sec('st-xp', 'Where the XP came from', () => h('div', { class: 'blk' },
         S.xpCarry > 0 && h('div', { class: 'card list-card' }, h('div', { class: 'list' },
           logRow('Before', 'Musts done in your old Nudge', '+' + S.xpCarry),

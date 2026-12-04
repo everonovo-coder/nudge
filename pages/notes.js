@@ -5,6 +5,13 @@
    When you release a new version, add it at the top of NOTES.
    ===================================================================== */
 const NOTES = [
+  { v: '5.20.1', date: 'Dec 3', items: [
+    'Tidier look: the first label on every card is in the same small capitals, on Status, Backup, the Med guide and Quick reset too.',
+    'Health: movement is in Health’s own colour, like sleep. Section titles read Sleep, Movement and Last 7 days, with their numbers on the right like every other page.',
+    'Fuel: Med guide shows once when you haven’t added a med yet.',
+    'Counts say 1 night, 1 game, 1 day instead of 1 nights, and Status shows the day you started.',
+    'Small fixes at 360 px: Auto’s 10 days fits on one line, and a section’s number on the right is no longer cut off.',
+  ] },
   { v: '5.20', date: 'Dec 3', items: [
     'Credit card: Safe to spend counts pay you expect before the bill is due.',
     'Give a revenue stream an expected amount, how often it comes, and a Next pay date. Each payment after today and on or before the card’s due date counts. Pay due today counts once you log it.',

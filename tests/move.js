@@ -39,7 +39,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await p.click('.movecard .chip:has-text("Walk")'); await p.waitForTimeout(150);
   m = await moves();
   ok('one tap sets the type', m[1].move === 'Walk' && (await p.locator('.movecard .btn.primary').textContent()) === 'Start moving');
-  ok('section total', (await p.textContent('.blk .sec .sr')).includes('43 min'));
+  ok('section total', (await p.locator('.sec', { hasText: 'Movement' }).locator('.sr').textContent()) === '43 min today');
 
   // Under a minute isn't logged; Cancel logs nothing
   await p.click('.movecard .btn:has-text("Start moving")'); await p.clock.runFor(20e3);

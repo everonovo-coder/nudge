@@ -3,7 +3,7 @@
    NUDGE CORE: saving, helpers, shared pieces, tabs, Rest, effects.
    Each page lives in pages/*.js and adds itself to PAGES.
    ===================================================================== */
-const VERSION = '5.20';
+const VERSION = '5.20.1';
 // If settings.js is older than the pages (or a line was deleted), use these instead.
 const CONFIG_DEFAULTS = {
   name: 'Nudge', dayStartsAt: 5, startXp: 15, levels: [40, 100, 190, 325, 525, 825, 1275, 1950, 2950], xpPerMust: 10, sounds: true,
@@ -243,6 +243,8 @@ function seg(options, value, onpick, cls) {
 const chip = (label, onclick, opts = {}) => h('button', { class: 'chip' + (opts.cls ? ' ' + opts.cls : ''), type: 'button', onclick, 'aria-label': opts.aria },
   opts.dot && h('i', { style: 'background:' + opts.dot }), h('span', { text: label }), opts.sub && h('b', { text: opts.sub }));
 const empty = text => h('p', { class: 'empty', text });
+// "1 night", "2 nights": a count with its word, singular for one.
+const nOf = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const field = (props) => h('input', Object.assign({ class: 'field' }, props));
 function selectField(props, options, value) {
   return h('select', Object.assign({ class: 'field' }, props), options.map(o => {

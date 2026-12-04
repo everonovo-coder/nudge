@@ -28,7 +28,7 @@ const link = pack => BASE + '#add=' + Buffer.from(JSON.stringify(pack)).toString
   });
   await p.click('.foot button:has-text("Send to Claude")'); await p.waitForTimeout(300);
   const up = await txt('.sheet .sumtext');
-  const want = ['Nudge update · Mon Nov 30, 3:00 pm (V5.20)',
+  const want = ['Nudge update · Mon Nov 30, 3:00 pm (V5.20.1)',
     'Must today: Call the clinic ($50/mo) · call 1-800-555-0123, open 9:00 am to 5:00 pm on weekdays · notes: Ref 4471 / Call back Thu — not done yet',
     'Tomorrow’s must: Send the form', 'Today (1): Laundry', 'Coming up (1): Dentist (Wed Dec 2)', 'Done, last 7 days (1): Groceries',
     'Rest: off', 'Last night: 8h, 11:00 pm to 7:00 am',
@@ -45,7 +45,7 @@ const link = pack => BASE + '#add=' + Buffer.from(JSON.stringify(pack)).toString
   await p.fill('[data-keep="proj-url"]', 'https://example.com/x'); await p.click('.sheet button:has-text("Save link")'); await p.waitForTimeout(150);
   ok('only claude.ai links are saved', (await txt('#toast')).includes('claude.ai link') && await p.evaluate(() => !S.notes.projectUrl));
   await p.fill('[data-keep="proj-url"]', 'https://claude.ai/code/project/test-project'); await p.click('.sheet button:has-text("Save link")'); await p.waitForTimeout(300);
-  ok('saved: one-tap button opens the project', (await p.getAttribute('.sheet a.btn.primary', 'href')) === 'https://claude.ai/code/project/test-project' && (await txt('.sheet a.btn.primary')) === 'Copy and open my project' && (await txt('.sheet .sec .sl')) === 'Project link · saved');
+  ok('saved: one-tap button opens the project', (await p.getAttribute('.sheet a.btn.primary', 'href')) === 'https://claude.ai/code/project/test-project' && (await txt('.sheet a.btn.primary')) === 'Copy and open my project' && (await txt('.sheet .sec .sl')) === 'Project link' && (await txt('.sheet .sec .sr')) === 'saved');
   await p.evaluate(() => navigator.clipboard.writeText('old'));
   const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('.sheet a.btn.primary')]);
   await p.waitForTimeout(300);

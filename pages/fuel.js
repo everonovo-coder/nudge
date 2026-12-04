@@ -76,14 +76,19 @@ PAGES.fuel = {
   },
 };
 /* ── Hero: meds first, then caffeine ───────────────────────── */
+// Doses logged and still active that aren't one of My meds.
+function extraDoses(now) {
+  const mine = myMeds();
+  return S.fuel.entries.filter(e => e.type === 'medication' && now >= e.at && now - e.at < 24 * 3600e3 && !mine.some(m => m.item === e.item)).filter(e => {
+    const i = MEDINFO[e.item]; return i && i.dur && now <= e.at + i.dur[1] * 36e5;
+  }).sort((a, b) => a.at - b.at);
+}
+// The card at the top shows meds (and no Med guide link of its own) once there is one to show.
+const medsShown = () => myMeds().length > 0 || extraDoses(Date.now()).length > 0;
 // Right now: your meds (one tap to log, how far through today's dose, refills), then caffeine in
 // your body and caffeine had today. The day's chart sits right under this card.
 function rightNow(k) {
-  const now = Date.now(), mine = myMeds();
-  // doses logged and still active that aren't one of My meds
-  const extra = S.fuel.entries.filter(e => e.type === 'medication' && now >= e.at && now - e.at < 24 * 3600e3 && !mine.some(m => m.item === e.item)).filter(e => {
-    const i = MEDINFO[e.item]; return i && i.dur && now <= e.at + i.dur[1] * 36e5;
-  }).sort((a, b) => a.at - b.at);
+  const now = Date.now(), mine = myMeds(), extra = extraDoses(now);
   // A few hours after a dose, How did it work shows inside that dose's card.
   const rate = rateTarget(k), shown = mine.some(m => takenToday(m, k) === rate) || extra.includes(rate);
   const guide = h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›');
@@ -340,7 +345,8 @@ function timelineBlock() {
       // one tap shows what one more of your usual drink now would do
       F.day === 0 && h('button', { class: 'mini more' + (F.more ? ' on' : ''), type: 'button', 'aria-pressed': F.more ? 'true' : 'false', 'aria-label': 'Show what one more ' + Math.round(usualDrink().mg) + ' mg drink now would do', onclick: () => { F.more = !F.more; render(); } }, '+1 drink')),
     timeline(k),
-    h('div', { class: 'qhead' },
+    // With no med set up, Med guide sits beside Add my med in the card above, so it isn't shown twice.
+    medsShown() && h('div', { class: 'qhead' },
       h('button', { class: 'link acc', type: 'button', onclick: () => go('medguide') }, 'Med guide ›'),
       myMeds().length > 0 && h('button', { class: 'link', type: 'button', onclick: () => editMed(null) }, '+ Add a med')),
     sourcesBlock()), { fold: false, right: F.day === 0 ? 'today' : dayLabel(k) });
@@ -525,7 +531,7 @@ function doctorSummary(days) {
   if (!cafDays.length) L.push('- None logged.');
   else {
     const hi = cafDays.reduce((a, d) => (d.mg > a.mg ? d : a));
-    L.push('- ' + cafDays.length + ' days with caffeine, average ' + Math.round(sum(cafDays, d => d.mg) / cafDays.length) + ' mg on those days, highest ' + Math.round(hi.mg) + ' mg (' + dayLabel(hi.k) + ').');
+    L.push('- ' + nOf(cafDays.length, 'day') + ' with caffeine, average ' + Math.round(sum(cafDays, d => d.mg) / cafDays.length) + ' mg on those days, highest ' + Math.round(hi.mg) + ' mg (' + dayLabel(hi.k) + ').');
     L.push('- Last caffeine of the day usually around ' + clock12(median(cafDays.map(d => (d.last - dayStartTs(d.k)) / 60000 + CONFIG.dayStartsAt * 60))) + '.');
   }
   L.push('');
@@ -535,7 +541,7 @@ function doctorSummary(days) {
   if (!ns.length) L.push('- No nights logged.');
   else {
     const bed = usualBed(ns);
-    L.push('- ' + ns.length + ' nights logged, average ' + dur(sum(ns, n => n.ms) / ns.length) + (bed != null ? ', usual bedtime ' + clock12(bed) : '') + '.');
+    L.push('- ' + nOf(ns.length, 'night') + ' logged, average ' + dur(sum(ns, n => n.ms) / ns.length) + (bed != null ? ', usual bedtime ' + clock12(bed) : '') + '.');
   }
   L.push('');
   L.push('From a self-tracking app. Times are as logged; nothing here is a measured level.');

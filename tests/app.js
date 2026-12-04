@@ -162,7 +162,7 @@ const txt = (p, s) => p.textContent(s);
   await p.click('.sheet .btn.primary:has-text("Log it")'); await p.waitForTimeout(250);
   s = await st(p);
   ok('movement logged', s.health.entries.filter(e => e.kind === 'move').length === 2);
-  await openSec(p, 'Movement');
+  await openSec(p, 'Last 7 days');
   ok('sleep and movement charts', (await p.locator('svg.chart').count()) === 2);
   await p.screenshot({ path: OUT + '/health.png', fullPage: true });
   await p.goBack(); await p.waitForTimeout(200);

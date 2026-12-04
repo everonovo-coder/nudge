@@ -2,7 +2,7 @@
 /* =====================================================================
    HEALTH: sleep (from Rest) and movement. Food logging was retired on Oct 31.
    ===================================================================== */
-const HCOL = { move: '#00a888' };
+const HCOL = { move: 'var(--accent)' };   // movement uses Health's own colour, like sleep
 
 // A night is sleep of 90 minutes or more with part of it between midnight and 10 am, filed under
 // the day you went to bed: 11 pm Monday to 7 am Tuesday is Monday night. A bedtime before noon counts
@@ -72,9 +72,9 @@ PAGES.health = {
     return [
       pageHead('Health', shortDate(k)),
       sleepHero(ns),
-      sec('h-sleep', 'Sleep · 14 nights', () => sleepChart(ns), { fold: false }),
-      sec('h-today', 'Movement · today', () => moveToday(k), { fold: false, right: es.length ? sum(es, e => e.minutes || 0) + ' min' : '' }),
-      sec('h-move', 'Movement · 7 days', moveBars, { right: sum(week) ? sum(week) + ' min' : '' }),
+      sec('h-sleep', 'Sleep', () => sleepChart(ns), { fold: false, right: '14 nights' }),
+      sec('h-today', 'Movement', () => moveToday(k), { fold: false, right: es.length ? sum(es, e => e.minutes || 0) + ' min today' : 'today' }),
+      sec('h-move', 'Last 7 days', moveBars, { right: sum(week) ? sum(week) + ' min' : '' }),
     ];
   },
 };
@@ -346,7 +346,7 @@ function editMove(e) {
   });
 }
 
-/* ── Movement · 7 days: minutes per day, drawn like Sleep. Tap a day to see and change its moves. ── */
+/* ── Movement, last 7 days: minutes per day, drawn like Sleep. Tap a day to see and change its moves. ── */
 function moveBars() {
   const W = Math.min(560, window.innerWidth) - 32, H = 130, t = today(), B = 22, L = 34, days = [];
   for (let i = 6; i >= 0; i--) { const k = addDays(t, -i); days.push({ k, m: sum(healthOn(k).filter(e => e.kind === 'move'), e => e.minutes || 0) }); }

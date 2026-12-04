@@ -9,15 +9,15 @@ PAGES.backup = {
     const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] }));
     const standalone = matchMedia('(display-mode: standalone)').matches;
     const counts = [
-      S.musts.length + ' musts', S.fuel.entries.length + ' Fuel logs', nightSleeps().length + ' nights',
-      S.health.entries.filter(e => e.kind === 'move').length + ' moves', S.money.entries.length + ' money entries', S.money.games.length + ' games',
+      nOf(S.musts.length, 'must'), nOf(S.fuel.entries.length, 'Fuel log'), nOf(nightSleeps().length, 'night'),
+      nOf(S.health.entries.filter(e => e.kind === 'move').length, 'move'), nOf(S.money.entries.length, 'money entry', 'money entries'), nOf(S.money.games.length, 'game'),
     ];
     return [
       pageHead('Backup', 'version ' + VERSION),
       hud(null,
         h('span', { class: 'k', text: 'Backup' }),
         h('p', { text: 'Everything you enter stays in this browser on this phone. Save a backup now and then. You can restore it here or on another device.' }),
-        h('p', { class: 'small', style: 'font-family:var(--mono)', text: 'Last backup: ' + (S.lastBackup ? dayLabel(dayKey(S.lastBackup)) + ', ' + time12(S.lastBackup) : 'never') }),
+        h('p', { class: 'small', text: 'Last backup: ' + (S.lastBackup ? dayLabel(dayKey(S.lastBackup)) + ', ' + time12(S.lastBackup) : 'never') }),
         h('div', { class: 'row-btns' },
           h('button', { class: 'btn primary', type: 'button', onclick: download }, 'Save a backup'),
           canShare && h('button', { class: 'btn', type: 'button', onclick: share }, 'Share…'),
@@ -39,7 +39,7 @@ PAGES.backup = {
       sec('m-storage', 'Storage', () => h('div', { class: 'blk' },
         h('p', { class: 'small', id: 'persist', text: 'Checking…' }),
         h('div', { class: 'row-btns' }, h('button', { class: 'btn danger', type: 'button', onclick: eraseAll }, 'Erase all data')))),
-      h('p', { class: 'small', style: 'text-align:center;font-family:var(--mono)', text: CONFIG.name + ' ' + VERSION + ' · runs offline · no account' }),
+      h('p', { class: 'small', style: 'text-align:center', text: CONFIG.name + ' ' + VERSION + ' · runs offline · no account' }),
     ];
   },
   after() { showPersist(); },

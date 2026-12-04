@@ -85,7 +85,7 @@ const ET = s => new Date(s + '-05:00').getTime();   // Eastern standard time
   await p.evaluate(() => go('status')); await p.waitForTimeout(200);
   ok('Status: no Pages row, one line about the next level', !(await txt('#app')).includes('Pages') && (await p.locator('.hud p.small').count()) === 1);
 
-  /* Health: tap a day on Movement · 7 days to change its moves */
+  /* Health: tap a day on Last 7 days (Movement) to change its moves */
   await start('2026-12-01T14:00:00', { health: { entries: [
     { id: 'a', kind: 'move', move: 'Walk', minutes: 30, at: ET('2026-11-29T10:00:00') },
     { id: 'b', kind: 'move', move: 'Bike', minutes: 45, at: ET('2026-11-30T17:00:00') },
